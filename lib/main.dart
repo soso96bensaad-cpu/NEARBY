@@ -94,6 +94,12 @@ const Map<String, Map<String, String>> translations = {
     'welcome': 'Bienvenue sur NEARBY',
     'description': 'Découvrez les personnes autour de vous.',
     'visibilityConsent': 'J’accepte d’être visible auprès des personnes à proximité.',
+    'profile': 'Mon profil',
+    'displayName': 'Nom affiché',
+    'bio': 'À propos de moi',
+    'saveProfile': 'Enregistrer',
+    'profileSaved': 'Profil enregistré.',
+    'nameRequired': 'Veuillez saisir un nom.',
     'discoveryComingSoon': 'La découverte des personnes à proximité sera bientôt disponible.',
     'location': 'Activer ma visibilité',
     'privacy': 'Vous contrôlez votre visibilité. Vous pouvez la désactiver à tout moment.',
@@ -122,6 +128,12 @@ const Map<String, Map<String, String>> translations = {
     'welcome': 'Welcome to NEARBY',
     'description': 'Discover people around you.',
     'visibilityConsent': 'I agree to be visible to people nearby.',
+    'profile': 'My profile',
+    'displayName': 'Display name',
+    'bio': 'About me',
+    'saveProfile': 'Save',
+    'profileSaved': 'Profile saved.',
+    'nameRequired': 'Please enter a name.',
     'discoveryComingSoon': 'Nearby people discovery will be available soon.',
     'location': 'Enable my visibility',
     'privacy': 'You control your visibility. You can turn it off at any time.',
@@ -150,6 +162,12 @@ const Map<String, Map<String, String>> translations = {
     'welcome': 'مرحبا بك في NEARBY',
     'description': 'اكتشف الأشخاص القريبين منك.',
     'visibilityConsent': 'أوافق على الظهور للأشخاص القريبين مني.',
+    'profile': 'ملفي الشخصي',
+    'displayName': 'الاسم الظاهر',
+    'bio': 'نبذة عني',
+    'saveProfile': 'حفظ',
+    'profileSaved': 'تم حفظ الملف الشخصي.',
+    'nameRequired': 'يرجى إدخال الاسم.',
     'discoveryComingSoon': 'ميزة اكتشاف الأشخاص القريبين منك ستكون متاحة قريباً.',
     'location': 'تفعيل ظهوري للآخرين',
     'privacy': 'أنت تتحكم في ظهورك ويمكنك إيقافه في أي وقت.',
@@ -178,6 +196,12 @@ const Map<String, Map<String, String>> translations = {
     'welcome': 'مرحبا بيك في NEARBY',
     'description': 'اكتشف شكون قريب منك.',
     'visibilityConsent': 'نوافق نكون ظاهر للناس القريبين منّي.',
+    'profile': 'البروفيل متاعي',
+    'displayName': 'الاسم اللي يظهر',
+    'bio': 'نبذة عليّا',
+    'saveProfile': 'احفظ',
+    'profileSaved': 'البروفيل تسجّل.',
+    'nameRequired': 'اكتب اسمك من فضلك.',
     'discoveryComingSoon': 'خاصية اكتشاف الناس القريبين منك باش تتوفّر قريب.',
     'location': 'فعّل ظهوري للناس',
     'privacy': 'إنت تتحكّم في ظهورك وتنجم توقفو وقت ما تحب.',
@@ -597,6 +621,15 @@ class _NearbyHomeState extends State<NearbyHome> {
         ),
         actions: [
           IconButton(
+            tooltip: tr(language, 'profile'),
+            icon: const Icon(Icons.person_outline),
+            onPressed: () {
+              Navigator.push(context, MaterialPageRoute(
+                builder: (_) => ProfilePage(language: language),
+              ));
+            },
+          ),
+          IconButton(
             onPressed: () async {
               await FirebaseAuth.instance.signOut();
             },
@@ -656,3 +689,135 @@ class _NearbyHomeState extends State<NearbyHome> {
   }
 
 }
+
+// ==================== USER PROFILE ====================
+
+class ProfilePage extends StatefulWidget {
+  final String language;
+
+  const ProfilePage({super.key, required this.language});
+
+  @override
+  State<ProfilePage> createState() => _ProfilePageState();
+}
+
+class _ProfilePageState extends State<ProfilePage> {
+  final nameController = TextEditingController();
+  final bioController = TextEditingController();
+  bool loading = true;
+  bool saving = false;
+  String message = '';
+
+  @override
+  void initState() {
+    super.initState();
+    loadProfile();
+  }
+
+  Future<void> loadProfile() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    try {
+      final snapshot = await FirebaseFirestore.instance
+          .collection('users').doc(user.uid).get();
+      final data = snapshot.data() ?? {};
+      nameController.text = (data['displayName'] as String?) ?? '';
+      bioController.text = (data['bio'] as String?) ?? '';
+    } catch (error) {
+      debugPrint('NEARBY profile load error: $error');
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> saveProfile() async {
+    final user = FirebaseAuth.instance.currentUser;
+    final name = nameController.text.trim();
+    if (user == null) return;
+    if (name.isEmpty) {
+      setState(() => message = tr(widget.language, 'nameRequired'));
+      return;
+    }
+    setState(() { saving = true; message = ''; });
+    try {
+      await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
+        'uid': user.uid,
+        'displayName': name,
+        'bio': bioController.text.trim(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      if (mounted) setState(() => message = tr(widget.language, 'profileSaved'));
+    } catch (error) {
+      debugPrint('NEARBY profile save error: $error');
+      if (mounted) setState(() => message = tr(widget.language, 'error'));
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    nameController.dispose();
+    bioController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+    return Scaffold(
+      appBar: AppBar(title: Text(tr(widget.language, 'profile'))),
+      body: loading
+          ? const Center(child: CircularProgressIndicator())
+          : SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                children: [
+                  const CircleAvatar(
+                    radius: 48,
+                    backgroundColor: Color(0xFF1B2231),
+                    child: Icon(Icons.person, size: 48, color: Color(0xFF19C7B5)),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(user?.email ?? '', style: const TextStyle(color: Colors.white70)),
+                  const SizedBox(height: 28),
+                  TextField(
+                    controller: nameController,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: InputDecoration(
+                      labelText: tr(widget.language, 'displayName'),
+                      border: const OutlineInputBorder(),
+                      prefixIcon: const Icon(Icons.badge_outlined),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: bioController,
+                    maxLines: 3,
+                    maxLength: 160,
+                    decoration: InputDecoration(
+                      labelText: tr(widget.language, 'bio'),
+                      border: const OutlineInputBorder(),
+                      prefixIcon: const Icon(Icons.notes),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: saving ? null : saveProfile,
+                      child: saving
+                          ? const CircularProgressIndicator()
+                          : Text(tr(widget.language, 'saveProfile')),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(message, textAlign: TextAlign.center,
+                      style: const TextStyle(color: Color(0xFF19C7B5))),
+                ],
+              ),
+            ),
+    );
+  }
+}
+
