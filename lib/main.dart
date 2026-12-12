@@ -7,6 +7,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'firebase_options.dart';
@@ -101,6 +102,9 @@ class NearbyApp extends StatelessWidget {
 
 const Map<String, Map<String, String>> translations = {
   'fr': {
+    'code': 'Code de vérification à 6 chiffres',
+    'verify': 'Vérifier le code',
+    'resend': 'Modifier l’email / renvoyer un code',
     'choose': 'Choisissez votre langue',
     'login': 'Se connecter avec votre email',
     'email': 'Votre adresse email',
@@ -112,8 +116,8 @@ const Map<String, Map<String, String>> translations = {
     'emailUsed': 'Cette adresse email est déjà utilisée. Vous pouvez vous connecter à ce compte.',
     'useExisting': 'Utiliser ce compte existant',
     'guestNotTransferred': 'La session invité est terminée. Les données invitées ne sont pas transférées vers ce compte.',
-    'send': 'Recevoir le lien de connexion',
-    'sent': 'Un lien de connexion a été envoyé à votre adresse email.',
+    'send': 'Recevoir un code par email',
+    'sent': 'Un code de vérification a été envoyé à votre adresse email.',
     'guest': 'Continuer comme invité',
     'welcome': 'Bienvenue sur NEARBY',
     'description': 'Découvrez les personnes autour de vous.',
@@ -137,6 +141,9 @@ const Map<String, Map<String, String>> translations = {
     'hidden': 'Vous n’êtes pas visible.',
   },
   'en': {
+    'code': '6-digit verification code',
+    'verify': 'Verify code',
+    'resend': 'Change email / request a new code',
     'choose': 'Choose your language',
     'login': 'Sign in with your email',
     'email': 'Your email address',
@@ -148,8 +155,8 @@ const Map<String, Map<String, String>> translations = {
     'emailUsed': 'This email is already in use. You can sign in to that account.',
     'useExisting': 'Use this existing account',
     'guestNotTransferred': 'The guest session has ended. Guest data is not transferred to this account.',
-    'send': 'Send sign-in link',
-    'sent': 'A sign-in link has been sent to your email.',
+    'send': 'Send verification code',
+    'sent': 'A verification code has been sent to your email.',
     'guest': 'Continue as guest',
     'welcome': 'Welcome to NEARBY',
     'description': 'Discover people around you.',
@@ -173,6 +180,9 @@ const Map<String, Map<String, String>> translations = {
     'hidden': 'You are not visible.',
   },
   'ar': {
+    'code': 'رمز التحقق المكوّن من 6 أرقام',
+    'verify': 'تأكيد الرمز',
+    'resend': 'تغيير البريد / طلب رمز جديد',
     'choose': 'اختر لغتك',
     'login': 'تسجيل الدخول بالبريد الإلكتروني',
     'email': 'عنوان بريدك الإلكتروني',
@@ -184,8 +194,8 @@ const Map<String, Map<String, String>> translations = {
     'emailUsed': 'هذا البريد الإلكتروني مستعمل من قبل. يمكنك تسجيل الدخول إلى ذلك الحساب.',
     'useExisting': 'استعمال هذا الحساب الموجود',
     'guestNotTransferred': 'انتهت جلسة الضيف. لن يتم نقل بيانات الضيف إلى هذا الحساب.',
-    'send': 'إرسال رابط تسجيل الدخول',
-    'sent': 'تم إرسال رابط تسجيل الدخول إلى بريدك الإلكتروني.',
+    'send': 'إرسال رمز التحقق إلى البريد',
+    'sent': 'تم إرسال رمز التحقق إلى بريدك الإلكتروني.',
     'guest': 'المتابعة كضيف',
     'welcome': 'مرحبا بك في NEARBY',
     'description': 'اكتشف الأشخاص القريبين منك.',
@@ -209,6 +219,9 @@ const Map<String, Map<String, String>> translations = {
     'hidden': 'أنت غير ظاهر.',
   },
   'tn': {
+    'code': 'الكود متاع التثبّت (6 أرقام)',
+    'verify': 'ثبّت الكود',
+    'resend': 'بدّل الإيميل / ابعث كود جديد',
     'choose': 'اختار اللغة متاعك',
     'login': 'ادخل بالإيميل متاعك',
     'email': 'الإيميل متاعك',
@@ -220,8 +233,8 @@ const Map<String, Map<String, String>> translations = {
     'emailUsed': 'الإيميل هذا مستعمل قبل. تنجم تدخل للحساب الموجود.',
     'useExisting': 'استعمل الحساب الموجود',
     'guestNotTransferred': 'وفات جلسة الضيف. المعلومات متاع الضيف ما تتنقلش للحساب هذا.',
-    'send': 'ابعثلي رابط الدخول',
-    'sent': 'بعثنالك رابط الدخول على الإيميل.',
+    'send': 'ابعثلي كود في الإيميل',
+    'sent': 'بعثنالك كود التثبّت على الإيميل.',
     'guest': 'واصل كضيف',
     'welcome': 'مرحبا بيك في NEARBY',
     'description': 'اكتشف شكون قريب منك.',
@@ -376,9 +389,10 @@ class AuthPage extends StatefulWidget {
 
 class _AuthPageState extends State<AuthPage> {
   final emailController = TextEditingController();
-  final passwordController = TextEditingController();
+  final codeController = TextEditingController();
   late bool isRegistering;
   bool loading = false;
+  bool codeSent = false;
   bool visibilityConsent = false;
   String message = '';
 
@@ -388,41 +402,67 @@ class _AuthPageState extends State<AuthPage> {
     isRegistering = widget.isRegistering;
   }
 
-  Future<void> submitAuth() async {
+  FirebaseFunctions get functions =>
+      FirebaseFunctions.instanceFor(region: 'europe-west1');
+
+  Future<void> sendVerificationCode() async {
     final email = emailController.text.trim();
-    final password = passwordController.text;
-    if (!email.contains('@') || password.length < 6) {
+    if (!email.contains('@') || !email.contains('.')) {
       setState(() => message = tr(widget.language, 'error'));
       return;
     }
     setState(() { loading = true; message = ''; });
     try {
-      final auth = FirebaseAuth.instance;
-      final current = auth.currentUser;
-      if (current != null && current.isAnonymous) {
-        if (!isRegistering) {
-          setState(() => message = tr(widget.language, 'error'));
-          return;
-        }
-        await current.linkWithCredential(
-          EmailAuthProvider.credential(email: email, password: password),
-        );
-      } else if (isRegistering) {
-        await auth.createUserWithEmailAndPassword(email: email, password: password);
-      } else {
-        await auth.signInWithEmailAndPassword(email: email, password: password);
-      }
-      final user = auth.currentUser;
+      final callable = functions.httpsCallable('sendEmailVerificationCode');
+      await callable.call({
+        'email': email,
+        'purpose': isRegistering ? 'register' : 'login',
+      });
+      if (!mounted) return;
+      setState(() {
+        codeSent = true;
+        message = tr(widget.language, 'sent');
+      });
+    } on FirebaseFunctionsException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        message = e.code == 'already-exists'
+            ? tr(widget.language, 'emailUsed')
+            : tr(widget.language, 'error');
+      });
+    } catch (e) {
+      debugPrint('NEARBY send verification code error: $e');
+      if (mounted) setState(() => message = tr(widget.language, 'error'));
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> verifyCode() async {
+    final email = emailController.text.trim();
+    final code = codeController.text.trim();
+    if (code.length != 6 || int.tryParse(code) == null) {
+      setState(() => message = tr(widget.language, 'error'));
+      return;
+    }
+    setState(() { loading = true; message = ''; });
+    try {
+      final callable = functions.httpsCallable('verifyEmailVerificationCode');
+      final response = await callable.call({
+        'email': email,
+        'code': code,
+      });
+      final customToken = response.data['customToken'] as String;
+      final credential = await FirebaseAuth.instance.signInWithCustomToken(customToken);
+      final user = credential.user;
       if (user != null) {
-        // Authentication has succeeded; a profile-write failure must not
-        // leave the user stranded on the sign-in screen.
         try {
           await saveUserProfile(
             user,
             visibilityConsent: isRegistering ? visibilityConsent : null,
           );
         } catch (error) {
-          debugPrint('NEARBY profile save error after authentication: $error');
+          debugPrint('NEARBY profile save error after email verification: $error');
         }
       }
       if (!mounted) return;
@@ -431,12 +471,15 @@ class _AuthPageState extends State<AuthPage> {
         MaterialPageRoute(builder: (_) => NearbyHome(language: widget.language)),
         (route) => false,
       );
-    } on FirebaseAuthException catch (e) {
+    } on FirebaseFunctionsException catch (e) {
       if (!mounted) return;
-      setState(() => message = (e.code == 'email-already-in-use' || e.code == 'credential-already-in-use')
-          ? tr(widget.language, 'emailUsed') : tr(widget.language, 'error'));
-    } catch (_) {
-      if (mounted) setState(() => message = tr(widget.language, 'photoUploadFailed'));
+      setState(() => message = e.message ?? tr(widget.language, 'error'));
+    } on FirebaseAuthException catch (e) {
+      debugPrint('NEARBY custom-token sign-in error: ${e.code}');
+      if (mounted) setState(() => message = tr(widget.language, 'error'));
+    } catch (e) {
+      debugPrint('NEARBY email verification error: $e');
+      if (mounted) setState(() => message = tr(widget.language, 'error'));
     } finally {
       if (mounted) setState(() => loading = false);
     }
@@ -447,6 +490,8 @@ class _AuthPageState extends State<AuthPage> {
     if (!mounted) return;
     setState(() {
       isRegistering = false;
+      codeSent = false;
+      codeController.clear();
       message = tr(widget.language, 'guestNotTransferred');
     });
   }
@@ -456,7 +501,7 @@ class _AuthPageState extends State<AuthPage> {
     try {
       await FirebaseAuth.instance.signInAnonymously();
     } on FirebaseAuthException {
-      if (mounted) setState(() => message = tr(widget.language, 'photoUploadFailed'));
+      if (mounted) setState(() => message = tr(widget.language, 'error'));
     } finally {
       if (mounted) setState(() => loading = false);
     }
@@ -465,7 +510,7 @@ class _AuthPageState extends State<AuthPage> {
   @override
   void dispose() {
     emailController.dispose();
-    passwordController.dispose();
+    codeController.dispose();
     super.dispose();
   }
 
@@ -475,77 +520,145 @@ class _AuthPageState extends State<AuthPage> {
     return PopScope<bool>(
       canPop: !isGuest,
       child: Scaffold(
-      backgroundColor: const Color(0xFF10131C),
-      appBar: AppBar(
-        automaticallyImplyLeading: !isGuest,
         backgroundColor: const Color(0xFF10131C),
-        leading: isGuest ? const SizedBox.shrink() : IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.pop(context)),
-      ),
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(25),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Text('NEARBY', style: TextStyle(fontSize: 46, fontWeight: FontWeight.bold, letterSpacing: 4, color: Color(0xFF19C7B5))),
-              const SizedBox(height: 30),
-              Text(isGuest ? tr(widget.language, 'register') : tr(widget.language, 'login'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 19)),
-              const SizedBox(height: 22),
-              TextField(
-                controller: emailController,
-                keyboardType: TextInputType.emailAddress,
-                decoration: InputDecoration(hintText: tr(widget.language, 'email'), border: const OutlineInputBorder(), prefixIcon: const Icon(Icons.email_outlined)),
-                onChanged: (_) => setState(() {}),
-              ),
-              if (isRegistering && emailController.text.trim().isNotEmpty)
-                CheckboxListTile(
-                  value: visibilityConsent,
-                  onChanged: loading
-                      ? null
-                      : (value) => setState(() => visibilityConsent = value ?? false),
-                  controlAffinity: ListTileControlAffinity.leading,
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(
-                    tr(widget.language, 'visibilityConsent'),
-                    style: const TextStyle(fontSize: 14),
+        appBar: AppBar(
+          automaticallyImplyLeading: !isGuest,
+          backgroundColor: const Color(0xFF10131C),
+          leading: isGuest
+              ? const SizedBox.shrink()
+              : IconButton(
+                  icon: const Icon(Icons.arrow_back),
+                  onPressed: () => Navigator.pop(context),
+                ),
+        ),
+        body: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(25),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Text(
+                  'NEARBY',
+                  style: TextStyle(
+                    fontSize: 46,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 4,
+                    color: Color(0xFF19C7B5),
                   ),
                 ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: passwordController,
-                obscureText: true,
-                decoration: InputDecoration(hintText: tr(widget.language, 'password'), border: const OutlineInputBorder(), prefixIcon: const Icon(Icons.lock_outline)),
-              ),
-              const SizedBox(height: 18),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: loading ? null : submitAuth,
-                  child: Padding(
-                    padding: const EdgeInsets.all(13),
-                    child: loading ? const CircularProgressIndicator() : Text(isRegistering ? tr(widget.language, 'registerAction') : tr(widget.language, 'signInAction')),
+                const SizedBox(height: 30),
+                Text(
+                  isGuest
+                      ? tr(widget.language, 'register')
+                      : tr(widget.language, 'login'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 19),
+                ),
+                const SizedBox(height: 22),
+                TextField(
+                  controller: emailController,
+                  enabled: !codeSent && !loading,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: InputDecoration(
+                    hintText: tr(widget.language, 'email'),
+                    border: const OutlineInputBorder(),
+                    prefixIcon: const Icon(Icons.email_outlined),
+                  ),
+                  onChanged: (_) => setState(() {}),
+                ),
+                if (isRegistering && emailController.text.trim().isNotEmpty)
+                  CheckboxListTile(
+                    value: visibilityConsent,
+                    onChanged: loading
+                        ? null
+                        : (value) => setState(() => visibilityConsent = value ?? false),
+                    controlAffinity: ListTileControlAffinity.leading,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      tr(widget.language, 'visibilityConsent'),
+                      style: const TextStyle(fontSize: 14),
+                    ),
+                  ),
+                if (codeSent) ...[
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: codeController,
+                    keyboardType: TextInputType.number,
+                    maxLength: 6,
+                    decoration: InputDecoration(
+                      hintText: tr(widget.language, 'code'),
+                      border: const OutlineInputBorder(),
+                      prefixIcon: const Icon(Icons.password_outlined),
+                      counterText: '',
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: loading
+                        ? null
+                        : (codeSent ? verifyCode : sendVerificationCode),
+                    child: Padding(
+                      padding: const EdgeInsets.all(13),
+                      child: loading
+                          ? const CircularProgressIndicator()
+                          : Text(codeSent
+                              ? tr(widget.language, 'verify')
+                              : tr(widget.language, 'send')),
+                    ),
                   ),
                 ),
-              ),
-              if (!isGuest) ...[
-                TextButton(
-                  onPressed: loading ? null : () => setState(() { isRegistering = !isRegistering; visibilityConsent = false; message = ''; }),
-                  child: Text(tr(widget.language, isRegistering ? 'switchLogin' : 'switchRegister')),
+                if (codeSent)
+                  TextButton(
+                    onPressed: loading
+                        ? null
+                        : () => setState(() {
+                              codeSent = false;
+                              codeController.clear();
+                              message = '';
+                            }),
+                    child: Text(tr(widget.language, 'resend')),
+                  ),
+                if (!isGuest) ...[
+                  TextButton(
+                    onPressed: loading
+                        ? null
+                        : () => setState(() {
+                              isRegistering = !isRegistering;
+                              visibilityConsent = false;
+                              codeSent = false;
+                              codeController.clear();
+                              message = '';
+                            }),
+                    child: Text(tr(
+                      widget.language,
+                      isRegistering ? 'switchLogin' : 'switchRegister',
+                    )),
+                  ),
+                  OutlinedButton(
+                    onPressed: loading ? null : continueAsGuest,
+                    child: Text(tr(widget.language, 'guest')),
+                  ),
+                ],
+                if (isGuest && message == tr(widget.language, 'emailUsed'))
+                  TextButton(
+                    onPressed: loading ? null : switchGuestToExistingAccount,
+                    child: Text(tr(widget.language, 'useExisting')),
+                  ),
+                const SizedBox(height: 15),
+                Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Color(0xFF19C7B5)),
                 ),
-                OutlinedButton(onPressed: loading ? null : continueAsGuest, child: Text(tr(widget.language, 'guest'))),
               ],
-              if (isGuest && message == tr(widget.language, 'emailUsed'))
-                TextButton(
-                  onPressed: loading ? null : switchGuestToExistingAccount,
-                  child: Text(tr(widget.language, 'useExisting')),
-                ),
-              const SizedBox(height: 15),
-              Text(message, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF19C7B5))),
-            ],
+            ),
           ),
         ),
       ),
-    ));
+    );
   }
 }
 
