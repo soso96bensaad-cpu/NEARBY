@@ -490,10 +490,11 @@ class _AuthPageState extends State<AuthPage> {
       final currentUser = FirebaseAuth.instance.currentUser;
       UserCredential credential;
       if (currentUser != null && currentUser.isAnonymous && isRegistering) {
-        credential = await currentUser.linkWithEmailLink(
+        final emailCredential = EmailAuthProvider.credentialWithLink(
           email: email,
           emailLink: emailLink,
         );
+        credential = await currentUser.linkWithCredential(emailCredential);
       } else {
         credential = await FirebaseAuth.instance.signInWithEmailLink(
           email: email,
