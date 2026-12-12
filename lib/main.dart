@@ -346,7 +346,15 @@ class _AuthPageState extends State<AuthPage> {
         await auth.signInWithEmailAndPassword(email: email, password: password);
       }
       final user = auth.currentUser;
-      if (user != null) await saveUserProfile(user);
+      if (user != null) {
+        // Authentication has succeeded; a profile-write failure must not
+        // leave the user stranded on the sign-in screen.
+        try {
+          await saveUserProfile(user);
+        } catch (error) {
+          debugPrint('NEARBY profile save error after authentication: $error');
+        }
+      }
       if (!mounted) return;
       Navigator.pushAndRemoveUntil(
         context,
