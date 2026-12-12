@@ -1,13 +1,14 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
+import 'package:app_links/app_links.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
-import 'package:cloud_functions/cloud_functions.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'firebase_options.dart';
@@ -102,9 +103,9 @@ class NearbyApp extends StatelessWidget {
 
 const Map<String, Map<String, String>> translations = {
   'fr': {
-    'code': 'Code de vérification à 6 chiffres',
-    'verify': 'Vérifier le code',
-    'resend': 'Modifier l’email / renvoyer un code',
+    'code': 'Lien de connexion par email',
+    'verify': 'Ouvrir le lien reçu',
+    'resend': 'Modifier l’email / renvoyer le lien',
     'choose': 'Choisissez votre langue',
     'login': 'Se connecter avec votre email',
     'email': 'Votre adresse email',
@@ -116,8 +117,11 @@ const Map<String, Map<String, String>> translations = {
     'emailUsed': 'Cette adresse email est déjà utilisée. Vous pouvez vous connecter à ce compte.',
     'useExisting': 'Utiliser ce compte existant',
     'guestNotTransferred': 'La session invité est terminée. Les données invitées ne sont pas transférées vers ce compte.',
-    'send': 'Recevoir un code par email',
-    'sent': 'Un code de vérification a été envoyé à votre adresse email.',
+    'send': 'Recevoir un lien par email',
+    'sent': 'Un lien de connexion a été envoyé à votre adresse email.',
+    'linkInstruction': 'Ouvrez le lien reçu dans cet email pour terminer la connexion.',
+    'enterEmailAgain': 'Saisissez à nouveau la même adresse email pour terminer la connexion.',
+    'finishLink': 'Terminer la connexion',
     'guest': 'Continuer comme invité',
     'welcome': 'Bienvenue sur NEARBY',
     'description': 'Découvrez les personnes autour de vous.',
@@ -141,9 +145,9 @@ const Map<String, Map<String, String>> translations = {
     'hidden': 'Vous n’êtes pas visible.',
   },
   'en': {
-    'code': '6-digit verification code',
-    'verify': 'Verify code',
-    'resend': 'Change email / request a new code',
+    'code': 'Email sign-in link',
+    'verify': 'Open the email link',
+    'resend': 'Change email / resend link',
     'choose': 'Choose your language',
     'login': 'Sign in with your email',
     'email': 'Your email address',
@@ -155,8 +159,11 @@ const Map<String, Map<String, String>> translations = {
     'emailUsed': 'This email is already in use. You can sign in to that account.',
     'useExisting': 'Use this existing account',
     'guestNotTransferred': 'The guest session has ended. Guest data is not transferred to this account.',
-    'send': 'Send verification code',
-    'sent': 'A verification code has been sent to your email.',
+    'send': 'Send sign-in link',
+    'sent': 'A sign-in link has been sent to your email.',
+    'linkInstruction': 'Open the link in that email to finish signing in.',
+    'enterEmailAgain': 'Enter the same email address again to finish signing in.',
+    'finishLink': 'Finish signing in',
     'guest': 'Continue as guest',
     'welcome': 'Welcome to NEARBY',
     'description': 'Discover people around you.',
@@ -180,9 +187,9 @@ const Map<String, Map<String, String>> translations = {
     'hidden': 'You are not visible.',
   },
   'ar': {
-    'code': 'رمز التحقق المكوّن من 6 أرقام',
-    'verify': 'تأكيد الرمز',
-    'resend': 'تغيير البريد / طلب رمز جديد',
+    'code': 'رابط تسجيل الدخول عبر البريد',
+    'verify': 'فتح رابط البريد',
+    'resend': 'تغيير البريد / إعادة إرسال الرابط',
     'choose': 'اختر لغتك',
     'login': 'تسجيل الدخول بالبريد الإلكتروني',
     'email': 'عنوان بريدك الإلكتروني',
@@ -194,8 +201,11 @@ const Map<String, Map<String, String>> translations = {
     'emailUsed': 'هذا البريد الإلكتروني مستعمل من قبل. يمكنك تسجيل الدخول إلى ذلك الحساب.',
     'useExisting': 'استعمال هذا الحساب الموجود',
     'guestNotTransferred': 'انتهت جلسة الضيف. لن يتم نقل بيانات الضيف إلى هذا الحساب.',
-    'send': 'إرسال رمز التحقق إلى البريد',
-    'sent': 'تم إرسال رمز التحقق إلى بريدك الإلكتروني.',
+    'send': 'إرسال رابط الدخول إلى البريد',
+    'sent': 'تم إرسال رابط الدخول إلى بريدك الإلكتروني.',
+    'linkInstruction': 'افتح الرابط الموجود في الرسالة لإكمال تسجيل الدخول.',
+    'enterEmailAgain': 'أدخل نفس البريد الإلكتروني مرة أخرى لإكمال الدخول.',
+    'finishLink': 'إكمال تسجيل الدخول',
     'guest': 'المتابعة كضيف',
     'welcome': 'مرحبا بك في NEARBY',
     'description': 'اكتشف الأشخاص القريبين منك.',
@@ -219,9 +229,9 @@ const Map<String, Map<String, String>> translations = {
     'hidden': 'أنت غير ظاهر.',
   },
   'tn': {
-    'code': 'الكود متاع التثبّت (6 أرقام)',
-    'verify': 'ثبّت الكود',
-    'resend': 'بدّل الإيميل / ابعث كود جديد',
+    'code': 'رابط الدخول في الإيميل',
+    'verify': 'افتح الرابط اللي وصلك',
+    'resend': 'بدّل الإيميل / عاود ابعث الرابط',
     'choose': 'اختار اللغة متاعك',
     'login': 'ادخل بالإيميل متاعك',
     'email': 'الإيميل متاعك',
@@ -233,8 +243,11 @@ const Map<String, Map<String, String>> translations = {
     'emailUsed': 'الإيميل هذا مستعمل قبل. تنجم تدخل للحساب الموجود.',
     'useExisting': 'استعمل الحساب الموجود',
     'guestNotTransferred': 'وفات جلسة الضيف. المعلومات متاع الضيف ما تتنقلش للحساب هذا.',
-    'send': 'ابعثلي كود في الإيميل',
-    'sent': 'بعثنالك كود التثبّت على الإيميل.',
+    'send': 'ابعثلي رابط الدخول في الإيميل',
+    'sent': 'بعثنالك رابط الدخول على الإيميل.',
+    'linkInstruction': 'افتح الرابط اللي وصلك في الإيميل باش تكمل الدخول.',
+    'enterEmailAgain': 'عاود اكتب نفس الإيميل باش تكمل الدخول.',
+    'finishLink': 'كمّل الدخول',
     'guest': 'واصل كضيف',
     'welcome': 'مرحبا بيك في NEARBY',
     'description': 'اكتشف شكون قريب منك.',
@@ -389,23 +402,37 @@ class AuthPage extends StatefulWidget {
 
 class _AuthPageState extends State<AuthPage> {
   final emailController = TextEditingController();
-  final codeController = TextEditingController();
   late bool isRegistering;
   bool loading = false;
-  bool codeSent = false;
+  bool linkSent = false;
   bool visibilityConsent = false;
+  bool completingLink = false;
   String message = '';
+  String? pendingEmailLink;
+  StreamSubscription<Uri>? linkSubscription;
+  final AppLinks appLinks = AppLinks();
 
   @override
   void initState() {
     super.initState();
     isRegistering = widget.isRegistering;
+    linkSubscription = appLinks.uriLinkStream.listen(
+      (uri) => handleIncomingEmailLink(uri.toString()),
+      onError: (error) => debugPrint('NEARBY app link error: $error'),
+    );
+    appLinks.getInitialLink().then((uri) {
+      if (uri != null) handleIncomingEmailLink(uri.toString());
+    }).catchError((error) {
+      debugPrint('NEARBY initial app link error: $error');
+    });
+    if (kIsWeb) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        handleIncomingEmailLink(Uri.base.toString());
+      });
+    }
   }
 
-  FirebaseFunctions get functions =>
-      FirebaseFunctions.instanceFor(region: 'europe-west1');
-
-  Future<void> sendVerificationCode() async {
+  Future<void> sendEmailLink() async {
     final email = emailController.text.trim();
     if (!email.contains('@') || !email.contains('.')) {
       setState(() => message = tr(widget.language, 'error'));
@@ -413,47 +440,66 @@ class _AuthPageState extends State<AuthPage> {
     }
     setState(() { loading = true; message = ''; });
     try {
-      final callable = functions.httpsCallable('sendEmailVerificationCode');
-      await callable.call({
-        'email': email,
-        'purpose': isRegistering ? 'register' : 'login',
-      });
+      final settings = ActionCodeSettings(
+        url: 'https://nearby-8b798.firebaseapp.com/finishSignIn',
+        handleCodeInApp: true,
+        androidPackageName: 'com.example.nearby',
+        androidInstallApp: true,
+        androidMinimumVersion: '1',
+        iOSBundleId: 'com.example.nearby',
+      );
+      await FirebaseAuth.instance.sendSignInLinkToEmail(
+        email: email,
+        actionCodeSettings: settings,
+      );
       if (!mounted) return;
       setState(() {
-        codeSent = true;
+        linkSent = true;
         message = tr(widget.language, 'sent');
       });
-    } on FirebaseFunctionsException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        message = e.code == 'already-exists'
-            ? tr(widget.language, 'emailUsed')
-            : tr(widget.language, 'error');
-      });
-    } catch (e) {
-      debugPrint('NEARBY send verification code error: $e');
+    } on FirebaseAuthException catch (error) {
+      debugPrint('NEARBY send email link error: ${error.code}');
+      if (mounted) setState(() => message = tr(widget.language, 'error'));
+    } catch (error) {
+      debugPrint('NEARBY send email link error: $error');
       if (mounted) setState(() => message = tr(widget.language, 'error'));
     } finally {
       if (mounted) setState(() => loading = false);
     }
   }
 
-  Future<void> verifyCode() async {
-    final email = emailController.text.trim();
-    final code = codeController.text.trim();
-    if (code.length != 6 || int.tryParse(code) == null) {
-      setState(() => message = tr(widget.language, 'error'));
+  Future<void> handleIncomingEmailLink(String emailLink) async {
+    if (!FirebaseAuth.instance.isSignInWithEmailLink(emailLink)) return;
+    pendingEmailLink = emailLink;
+    if (emailController.text.trim().isEmpty) {
+      if (mounted) {
+        setState(() => message = tr(widget.language, 'enterEmailAgain'));
+      }
       return;
     }
-    setState(() { loading = true; message = ''; });
+    await completeEmailLink();
+  }
+
+  Future<void> completeEmailLink() async {
+    final email = emailController.text.trim();
+    final emailLink = pendingEmailLink;
+    if (emailLink == null || email.isEmpty || completingLink) return;
+    completingLink = true;
+    if (mounted) setState(() { loading = true; message = ''; });
     try {
-      final callable = functions.httpsCallable('verifyEmailVerificationCode');
-      final response = await callable.call({
-        'email': email,
-        'code': code,
-      });
-      final customToken = response.data['customToken'] as String;
-      final credential = await FirebaseAuth.instance.signInWithCustomToken(customToken);
+      final currentUser = FirebaseAuth.instance.currentUser;
+      UserCredential credential;
+      if (currentUser != null && currentUser.isAnonymous && isRegistering) {
+        credential = await currentUser.linkWithEmailLink(
+          email: email,
+          emailLink: emailLink,
+        );
+      } else {
+        credential = await FirebaseAuth.instance.signInWithEmailLink(
+          email: email,
+          emailLink: emailLink,
+        );
+      }
       final user = credential.user;
       if (user != null) {
         try {
@@ -462,25 +508,31 @@ class _AuthPageState extends State<AuthPage> {
             visibilityConsent: isRegistering ? visibilityConsent : null,
           );
         } catch (error) {
-          debugPrint('NEARBY profile save error after email verification: $error');
+          debugPrint('NEARBY profile save error after email link: $error');
         }
       }
+      pendingEmailLink = null;
       if (!mounted) return;
       Navigator.pushAndRemoveUntil(
         context,
-        MaterialPageRoute(builder: (_) => NearbyHome(language: widget.language)),
+        MaterialPageRoute(
+          builder: (_) => NearbyHome(language: widget.language),
+        ),
         (route) => false,
       );
-    } on FirebaseFunctionsException catch (e) {
+    } on FirebaseAuthException catch (error) {
+      debugPrint('NEARBY email link sign-in error: ${error.code}');
       if (!mounted) return;
-      setState(() => message = e.message ?? tr(widget.language, 'error'));
-    } on FirebaseAuthException catch (e) {
-      debugPrint('NEARBY custom-token sign-in error: ${e.code}');
-      if (mounted) setState(() => message = tr(widget.language, 'error'));
-    } catch (e) {
-      debugPrint('NEARBY email verification error: $e');
+      setState(() {
+        message = error.code == 'email-already-in-use'
+            ? tr(widget.language, 'emailUsed')
+            : tr(widget.language, 'error');
+      });
+    } catch (error) {
+      debugPrint('NEARBY email link completion error: $error');
       if (mounted) setState(() => message = tr(widget.language, 'error'));
     } finally {
+      completingLink = false;
       if (mounted) setState(() => loading = false);
     }
   }
@@ -490,8 +542,8 @@ class _AuthPageState extends State<AuthPage> {
     if (!mounted) return;
     setState(() {
       isRegistering = false;
-      codeSent = false;
-      codeController.clear();
+      linkSent = false;
+      pendingEmailLink = null;
       message = tr(widget.language, 'guestNotTransferred');
     });
   }
@@ -509,8 +561,8 @@ class _AuthPageState extends State<AuthPage> {
 
   @override
   void dispose() {
+    linkSubscription?.cancel();
     emailController.dispose();
-    codeController.dispose();
     super.dispose();
   }
 
@@ -557,21 +609,26 @@ class _AuthPageState extends State<AuthPage> {
                 const SizedBox(height: 22),
                 TextField(
                   controller: emailController,
-                  enabled: !codeSent && !loading,
+                  enabled: !loading,
                   keyboardType: TextInputType.emailAddress,
                   decoration: InputDecoration(
                     hintText: tr(widget.language, 'email'),
                     border: const OutlineInputBorder(),
                     prefixIcon: const Icon(Icons.email_outlined),
                   ),
-                  onChanged: (_) => setState(() {}),
+                  onChanged: (_) {
+                    setState(() {});
+                    if (pendingEmailLink != null) completeEmailLink();
+                  },
                 ),
                 if (isRegistering && emailController.text.trim().isNotEmpty)
                   CheckboxListTile(
                     value: visibilityConsent,
                     onChanged: loading
                         ? null
-                        : (value) => setState(() => visibilityConsent = value ?? false),
+                        : (value) => setState(
+                              () => visibilityConsent = value ?? false,
+                            ),
                     controlAffinity: ListTileControlAffinity.leading,
                     contentPadding: EdgeInsets.zero,
                     title: Text(
@@ -579,18 +636,11 @@ class _AuthPageState extends State<AuthPage> {
                       style: const TextStyle(fontSize: 14),
                     ),
                   ),
-                if (codeSent) ...[
+                if (linkSent) ...[
                   const SizedBox(height: 16),
-                  TextField(
-                    controller: codeController,
-                    keyboardType: TextInputType.number,
-                    maxLength: 6,
-                    decoration: InputDecoration(
-                      hintText: tr(widget.language, 'code'),
-                      border: const OutlineInputBorder(),
-                      prefixIcon: const Icon(Icons.password_outlined),
-                      counterText: '',
-                    ),
+                  Text(
+                    tr(widget.language, 'linkInstruction'),
+                    textAlign: TextAlign.center,
                   ),
                 ],
                 const SizedBox(height: 18),
@@ -599,24 +649,26 @@ class _AuthPageState extends State<AuthPage> {
                   child: ElevatedButton(
                     onPressed: loading
                         ? null
-                        : (codeSent ? verifyCode : sendVerificationCode),
+                        : (pendingEmailLink != null
+                            ? completeEmailLink
+                            : sendEmailLink),
                     child: Padding(
                       padding: const EdgeInsets.all(13),
                       child: loading
                           ? const CircularProgressIndicator()
-                          : Text(codeSent
-                              ? tr(widget.language, 'verify')
+                          : Text(pendingEmailLink != null
+                              ? tr(widget.language, 'finishLink')
                               : tr(widget.language, 'send')),
                     ),
                   ),
                 ),
-                if (codeSent)
+                if (linkSent)
                   TextButton(
                     onPressed: loading
                         ? null
                         : () => setState(() {
-                              codeSent = false;
-                              codeController.clear();
+                              linkSent = false;
+                              pendingEmailLink = null;
                               message = '';
                             }),
                     child: Text(tr(widget.language, 'resend')),
@@ -628,8 +680,8 @@ class _AuthPageState extends State<AuthPage> {
                         : () => setState(() {
                               isRegistering = !isRegistering;
                               visibilityConsent = false;
-                              codeSent = false;
-                              codeController.clear();
+                              linkSent = false;
+                              pendingEmailLink = null;
                               message = '';
                             }),
                     child: Text(tr(
