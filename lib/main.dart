@@ -377,11 +377,14 @@ class _AuthPageState extends State<AuthPage> {
   @override
   Widget build(BuildContext context) {
     final isGuest = FirebaseAuth.instance.currentUser?.isAnonymous ?? false;
-    return Scaffold(
+    return PopScope<bool>(
+      canPop: !isGuest,
+      child: Scaffold(
       backgroundColor: const Color(0xFF10131C),
       appBar: AppBar(
+        automaticallyImplyLeading: !isGuest,
         backgroundColor: const Color(0xFF10131C),
-        leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.pop(context)),
+        leading: isGuest ? const SizedBox.shrink() : IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.pop(context)),
       ),
       body: Center(
         child: SingleChildScrollView(
@@ -428,7 +431,7 @@ class _AuthPageState extends State<AuthPage> {
           ),
         ),
       ),
-    );
+    ));
   }
 }
 
