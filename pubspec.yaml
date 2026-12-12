@@ -1,14 +1,6 @@
 name: nearby
 description: "A new Flutter project."
-# The following line prevents the package from being accidentally published to
-# pub.dev using `flutter pub publish`. This is preferred for private packages.
-publish_to: 'none' # Remove this line if you wish to publish to pub.dev
-
-# The following defines the version and build number for your application.
-# A version number is three numbers separated by dots, like 1.2.43
-# followed by an optional build number separated by a +.
-# The version and the builder number may both be overridden in flutter
-# build by specifying --build-name and --build-number, respectively.
+publish_to: 'none'
 version: 1.0.0+1
 
 environment:
@@ -24,6 +16,7 @@ dependencies:
   cloud_firestore: ^7.2.0
   firebase_storage: ^14.1.0
   image_picker: ^1.2.1
+  geolocator: ^14.0.2
 
 dev_dependencies:
   flutter_test:
