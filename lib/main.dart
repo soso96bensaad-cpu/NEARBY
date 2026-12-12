@@ -91,6 +91,7 @@ const Map<String, Map<String, String>> translations = {
     'guest': 'Continuer comme invité',
     'welcome': 'Bienvenue sur NEARBY',
     'description': 'Découvrez les personnes autour de vous.',
+    'discoveryComingSoon': 'La découverte des personnes à proximité sera bientôt disponible.',
     'location': 'Activer ma visibilité',
     'privacy': 'Vous contrôlez votre visibilité. Vous pouvez la désactiver à tout moment.',
     'register': 'Inscrivez-vous gratuitement',
@@ -117,6 +118,7 @@ const Map<String, Map<String, String>> translations = {
     'guest': 'Continue as guest',
     'welcome': 'Welcome to NEARBY',
     'description': 'Discover people around you.',
+    'discoveryComingSoon': 'Nearby people discovery will be available soon.',
     'location': 'Enable my visibility',
     'privacy': 'You control your visibility. You can turn it off at any time.',
     'register': 'Sign up for free',
@@ -143,6 +145,7 @@ const Map<String, Map<String, String>> translations = {
     'guest': 'المتابعة كضيف',
     'welcome': 'مرحبا بك في NEARBY',
     'description': 'اكتشف الأشخاص القريبين منك.',
+    'discoveryComingSoon': 'ميزة اكتشاف الأشخاص القريبين منك ستكون متاحة قريباً.',
     'location': 'تفعيل ظهوري للآخرين',
     'privacy': 'أنت تتحكم في ظهورك ويمكنك إيقافه في أي وقت.',
     'register': 'سجّل مجاناً',
@@ -169,6 +172,7 @@ const Map<String, Map<String, String>> translations = {
     'guest': 'واصل كضيف',
     'welcome': 'مرحبا بيك في NEARBY',
     'description': 'اكتشف شكون قريب منك.',
+    'discoveryComingSoon': 'خاصية اكتشاف الناس القريبين منك باش تتوفّر قريب.',
     'location': 'فعّل ظهوري للناس',
     'privacy': 'إنت تتحكّم في ظهورك وتنجم توقفو وقت ما تحب.',
     'register': 'سجّل مجاناً',
@@ -480,7 +484,6 @@ class _NearbyHomeState extends State<NearbyHome> {
   Timer? guestTimer;
 
   bool showRegistration = false;
-  bool visibleToOthers = false;
 
   @override
   void initState() {
@@ -512,14 +515,6 @@ class _NearbyHomeState extends State<NearbyHome> {
   void dispose() {
     guestTimer?.cancel();
     super.dispose();
-  }
-
-  void toggleVisibility() {
-    setState(() {
-      visibleToOthers = !visibleToOthers;
-    });
-
-    // الظهور الحقيقي يتطلب ربط الموقع وFirestore.
   }
 
   Future<void> createAccount() async {
@@ -608,30 +603,25 @@ class _NearbyHomeState extends State<NearbyHome> {
               ),
               const SizedBox(height: 30),
 
-              personCard('Alex', '@alex'),
-              personCard('Sarah', '@sarah'),
-              personCard('Adam', '@adam'),
-
-              const SizedBox(height: 25),
-              ElevatedButton.icon(
-                onPressed: toggleVisibility,
-                icon: Icon(
-                  visibleToOthers
-                      ? Icons.visibility_off
-                      : Icons.visibility,
-                ),
-                label: Text(
-                  visibleToOthers
-                      ? tr(language, 'hidden')
-                      : tr(language, 'location'),
-                ),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                tr(language, 'privacy'),
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Colors.white70,
+              Card(
+                color: const Color(0xFF1B2231),
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    children: [
+                      const Icon(
+                        Icons.radar,
+                        size: 42,
+                        color: Color(0xFF19C7B5),
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        tr(language, 'discoveryComingSoon'),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 16),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -641,26 +631,4 @@ class _NearbyHomeState extends State<NearbyHome> {
     );
   }
 
-  Widget personCard(String name, String username) {
-    return Card(
-      color: const Color(0xFF1B2231),
-      margin: const EdgeInsets.symmetric(vertical: 7),
-      child: ListTile(
-        leading: const CircleAvatar(
-          backgroundColor: Color(0xFF19C7B5),
-          child: Icon(
-            Icons.person,
-            color: Colors.white,
-          ),
-        ),
-        title: Text(name),
-        subtitle: Text(username),
-        trailing: const Icon(
-          Icons.circle,
-          color: Colors.green,
-          size: 10,
-        ),
-      ),
-    );
-  }
 }
