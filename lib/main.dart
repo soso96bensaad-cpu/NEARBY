@@ -31,6 +31,8 @@ Future<void> saveUserProfile(User user, {bool? visibilityConsent}) async {
     final snapshot = await transaction.get(userRef);
 
     final existingData = snapshot.data();
+    final consent = visibilityConsent ??
+        (existingData?['visibilityConsent'] as bool? ?? false);
 
     transaction.set(
       userRef,
@@ -38,8 +40,7 @@ Future<void> saveUserProfile(User user, {bool? visibilityConsent}) async {
         'uid': user.uid,
         'email': user.email,
         'isAnonymous': user.isAnonymous,
-        'visibilityConsent': visibilityConsent ??
-            (existingData?['visibilityConsent'] as bool? ?? false),
+        'visibilityConsent': consent,
         'createdAt': snapshot.exists &&
                 existingData != null &&
                 existingData['createdAt'] != null
@@ -49,6 +50,26 @@ Future<void> saveUserProfile(User user, {bool? visibilityConsent}) async {
       },
       SetOptions(merge: true),
     );
+
+    // Public discovery data is kept separate from private account data.
+    final publicRef = FirebaseFirestore.instance
+        .collection('publicProfiles')
+        .doc(user.uid);
+    if (consent) {
+      transaction.set(
+        publicRef,
+        {
+          'uid': user.uid,
+          'displayName': existingData?['displayName'] ?? '',
+          'bio': existingData?['bio'] ?? '',
+          'photoUrl': existingData?['photoUrl'],
+          'updatedAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
+    } else {
+      transaction.delete(publicRef);
+    }
   });
 }
 
@@ -784,13 +805,44 @@ class _ProfilePageState extends State<ProfilePage> {
         );
         savedPhotoUrl = await photoRef.getDownloadURL();
       }
-      await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
-        'uid': user.uid,
-        'displayName': name,
-        'bio': bioController.text.trim(),
-        'photoUrl': savedPhotoUrl,
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+      final userRef =
+          FirebaseFirestore.instance.collection('users').doc(user.uid);
+      final privateSnapshot = await userRef.get();
+      final consent =
+          (privateSnapshot.data()?['visibilityConsent'] as bool?) ?? false;
+
+      final batch = FirebaseFirestore.instance.batch();
+      batch.set(
+        userRef,
+        {
+          'uid': user.uid,
+          'displayName': name,
+          'bio': bioController.text.trim(),
+          'photoUrl': savedPhotoUrl,
+          'updatedAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
+
+      final publicRef = FirebaseFirestore.instance
+          .collection('publicProfiles')
+          .doc(user.uid);
+      if (consent) {
+        batch.set(
+          publicRef,
+          {
+            'uid': user.uid,
+            'displayName': name,
+            'bio': bioController.text.trim(),
+            'photoUrl': savedPhotoUrl,
+            'updatedAt': FieldValue.serverTimestamp(),
+          },
+          SetOptions(merge: true),
+        );
+      } else {
+        batch.delete(publicRef);
+      }
+      await batch.commit();
       if (mounted) {
         setState(() {
           photoUrl = savedPhotoUrl;
