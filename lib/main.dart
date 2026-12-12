@@ -20,7 +20,7 @@ Future<void> main() async {
 
 // ==================== FIREBASE PROFILE ====================
 
-Future<void> saveUserProfile(User user) async {
+Future<void> saveUserProfile(User user, {bool? visibilityConsent}) async {
   final userRef =
       FirebaseFirestore.instance.collection('users').doc(user.uid);
 
@@ -35,6 +35,8 @@ Future<void> saveUserProfile(User user) async {
         'uid': user.uid,
         'email': user.email,
         'isAnonymous': user.isAnonymous,
+        'visibilityConsent': visibilityConsent ??
+            (existingData?['visibilityConsent'] as bool? ?? false),
         'createdAt': snapshot.exists &&
                 existingData != null &&
                 existingData['createdAt'] != null
@@ -91,6 +93,7 @@ const Map<String, Map<String, String>> translations = {
     'guest': 'Continuer comme invité',
     'welcome': 'Bienvenue sur NEARBY',
     'description': 'Découvrez les personnes autour de vous.',
+    'visibilityConsent': 'J’accepte d’être visible auprès des personnes à proximité.',
     'discoveryComingSoon': 'La découverte des personnes à proximité sera bientôt disponible.',
     'location': 'Activer ma visibilité',
     'privacy': 'Vous contrôlez votre visibilité. Vous pouvez la désactiver à tout moment.',
@@ -118,6 +121,7 @@ const Map<String, Map<String, String>> translations = {
     'guest': 'Continue as guest',
     'welcome': 'Welcome to NEARBY',
     'description': 'Discover people around you.',
+    'visibilityConsent': 'I agree to be visible to people nearby.',
     'discoveryComingSoon': 'Nearby people discovery will be available soon.',
     'location': 'Enable my visibility',
     'privacy': 'You control your visibility. You can turn it off at any time.',
@@ -145,6 +149,7 @@ const Map<String, Map<String, String>> translations = {
     'guest': 'المتابعة كضيف',
     'welcome': 'مرحبا بك في NEARBY',
     'description': 'اكتشف الأشخاص القريبين منك.',
+    'visibilityConsent': 'أوافق على الظهور للأشخاص القريبين مني.',
     'discoveryComingSoon': 'ميزة اكتشاف الأشخاص القريبين منك ستكون متاحة قريباً.',
     'location': 'تفعيل ظهوري للآخرين',
     'privacy': 'أنت تتحكم في ظهورك ويمكنك إيقافه في أي وقت.',
@@ -172,6 +177,7 @@ const Map<String, Map<String, String>> translations = {
     'guest': 'واصل كضيف',
     'welcome': 'مرحبا بيك في NEARBY',
     'description': 'اكتشف شكون قريب منك.',
+    'visibilityConsent': 'نوافق نكون ظاهر للناس القريبين منّي.',
     'discoveryComingSoon': 'خاصية اكتشاف الناس القريبين منك باش تتوفّر قريب.',
     'location': 'فعّل ظهوري للناس',
     'privacy': 'إنت تتحكّم في ظهورك وتنجم توقفو وقت ما تحب.',
@@ -317,6 +323,7 @@ class _AuthPageState extends State<AuthPage> {
   final passwordController = TextEditingController();
   late bool isRegistering;
   bool loading = false;
+  bool visibilityConsent = false;
   String message = '';
 
   @override
@@ -354,7 +361,10 @@ class _AuthPageState extends State<AuthPage> {
         // Authentication has succeeded; a profile-write failure must not
         // leave the user stranded on the sign-in screen.
         try {
-          await saveUserProfile(user);
+          await saveUserProfile(
+            user,
+            visibilityConsent: isRegistering ? visibilityConsent : null,
+          );
         } catch (error) {
           debugPrint('NEARBY profile save error after authentication: $error');
         }
@@ -429,7 +439,21 @@ class _AuthPageState extends State<AuthPage> {
                 controller: emailController,
                 keyboardType: TextInputType.emailAddress,
                 decoration: InputDecoration(hintText: tr(widget.language, 'email'), border: const OutlineInputBorder(), prefixIcon: const Icon(Icons.email_outlined)),
+                onChanged: (_) => setState(() {}),
               ),
+              if (isRegistering && emailController.text.trim().isNotEmpty)
+                CheckboxListTile(
+                  value: visibilityConsent,
+                  onChanged: loading
+                      ? null
+                      : (value) => setState(() => visibilityConsent = value ?? false),
+                  controlAffinity: ListTileControlAffinity.leading,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    tr(widget.language, 'visibilityConsent'),
+                    style: const TextStyle(fontSize: 14),
+                  ),
+                ),
               const SizedBox(height: 16),
               TextField(
                 controller: passwordController,
@@ -449,7 +473,7 @@ class _AuthPageState extends State<AuthPage> {
               ),
               if (!isGuest) ...[
                 TextButton(
-                  onPressed: loading ? null : () => setState(() { isRegistering = !isRegistering; message = ''; }),
+                  onPressed: loading ? null : () => setState(() { isRegistering = !isRegistering; visibilityConsent = false; message = ''; }),
                   child: Text(tr(widget.language, isRegistering ? 'switchLogin' : 'switchRegister')),
                 ),
                 OutlinedButton(onPressed: loading ? null : continueAsGuest, child: Text(tr(widget.language, 'guest'))),
