@@ -2,7 +2,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -103,7 +103,7 @@ const Map<String, Map<String, String>> translations = {
     'saveProfile': 'Enregistrer',
     'profileSaved': 'Profil enregistré.',
     'changePhoto': 'Changer la photo',
-    'photoUploadFailed': 'Impossible de téléverser la photo. Vérifiez Firebase Storage.'
+    'photoUploadFailed': 'Impossible de téléverser la photo. Vérifiez Firebase Storage.',
     'nameRequired': 'Veuillez saisir un nom.',
     'discoveryComingSoon': 'La découverte des personnes à proximité sera bientôt disponible.',
     'location': 'Activer ma visibilité',
@@ -139,7 +139,7 @@ const Map<String, Map<String, String>> translations = {
     'saveProfile': 'Save',
     'profileSaved': 'Profile saved.',
     'changePhoto': 'Change photo',
-    'photoUploadFailed': 'Could not upload photo. Check Firebase Storage.'
+    'photoUploadFailed': 'Could not upload photo. Check Firebase Storage.',
     'nameRequired': 'Please enter a name.',
     'discoveryComingSoon': 'Nearby people discovery will be available soon.',
     'location': 'Enable my visibility',
@@ -175,7 +175,7 @@ const Map<String, Map<String, String>> translations = {
     'saveProfile': 'حفظ',
     'profileSaved': 'تم حفظ الملف الشخصي.',
     'changePhoto': 'تغيير الصورة',
-    'photoUploadFailed': 'تعذّر رفع الصورة. تحقق من إعدادات Firebase Storage.'
+    'photoUploadFailed': 'تعذّر رفع الصورة. تحقق من إعدادات Firebase Storage.',
     'nameRequired': 'يرجى إدخال الاسم.',
     'discoveryComingSoon': 'ميزة اكتشاف الأشخاص القريبين منك ستكون متاحة قريباً.',
     'location': 'تفعيل ظهوري للآخرين',
@@ -211,7 +211,7 @@ const Map<String, Map<String, String>> translations = {
     'saveProfile': 'احفظ',
     'profileSaved': 'البروفيل تسجّل.',
     'changePhoto': 'بدّل التصويرة',
-    'photoUploadFailed': 'ما نجّمش نرفع التصويرة. تثبّت من Firebase Storage.'
+    'photoUploadFailed': 'ما نجّمش نرفع التصويرة. تثبّت من Firebase Storage.',
     'nameRequired': 'اكتب اسمك من فضلك.',
     'discoveryComingSoon': 'خاصية اكتشاف الناس القريبين منك باش تتوفّر قريب.',
     'location': 'فعّل ظهوري للناس',
@@ -791,11 +791,13 @@ class _ProfilePageState extends State<ProfilePage> {
         'photoUrl': savedPhotoUrl,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
-      if (mounted) setState(() {
-        photoUrl = savedPhotoUrl;
-        selectedImage = null;
-        message = tr(widget.language, 'profileSaved');
-      });
+      if (mounted) {
+        setState(() {
+          photoUrl = savedPhotoUrl;
+          selectedImage = null;
+          message = tr(widget.language, 'profileSaved');
+        });
+      }
     } catch (error) {
       debugPrint('NEARBY profile save error: $error');
       if (mounted) setState(() => message = tr(widget.language, 'error'));
