@@ -63,13 +63,11 @@ exports.sendEmailVerificationCode = onCall(
     }
 
     const auth = getAuth();
-    const currentUser = request.auth ? await auth.getUser(request.auth.uid) : null;
-    const guestUid = currentUser?.providerData.length === 0 && currentUser?.uid === request.auth?.uid
-      && currentUser?.customClaims?.nearbyGuest === true
-      ? currentUser.uid
-      : (currentUser && currentUser.email == null && currentUser.disabled === false
-          && request.auth?.token?.firebase?.sign_in_provider === "anonymous"
-          ? currentUser.uid : null);
+    const isAnonymous = request.auth?.token?.firebase?.sign_in_provider === "anonymous";
+    const currentUser = request.auth && isAnonymous
+      ? await auth.getUser(request.auth.uid)
+      : null;
+    const guestUid = currentUser?.uid ?? null;
 
     let existingUser = null;
     try {
@@ -139,26 +137,45 @@ exports.verifyEmailVerificationCode = onCall(
     const db = getFirestore();
     const key = crypto.createHash("sha256").update(email).digest("hex");
     const ref = db.collection("_emailVerificationCodes").doc(key);
-    const result = await db.runTransaction(async (tx) => {
+    const verification = await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
-      if (!snap.exists) throw new HttpsError("not-found", "The code is invalid or expired.");
+      if (!snap.exists) return { status: "missing" };
       const data = snap.data();
       if (data.expiresAt.toMillis() < Date.now()) {
         tx.delete(ref);
-        throw new HttpsError("deadline-exceeded", "The code has expired. Request a new one.");
+        return { status: "expired" };
       }
       if (data.attempts >= MAX_ATTEMPTS) {
         tx.delete(ref);
-        throw new HttpsError("resource-exhausted", "Too many attempts. Request a new code.");
+        return { status: "locked" };
       }
       const expected = codeHash(email, code, OTP_HASH_SECRET.value());
       if (!safeEqual(data.codeHash, expected)) {
-        tx.update(ref, { attempts: data.attempts + 1 });
-        throw new HttpsError("permission-denied", "The verification code is incorrect.");
+        const attempts = data.attempts + 1;
+        if (attempts >= MAX_ATTEMPTS) {
+          tx.delete(ref);
+          return { status: "locked" };
+        }
+        tx.update(ref, { attempts });
+        return { status: "incorrect" };
       }
       tx.delete(ref);
-      return data;
+      return { status: "verified", data };
     });
+
+    if (verification.status === "missing") {
+      throw new HttpsError("not-found", "The code is invalid or expired.");
+    }
+    if (verification.status === "expired") {
+      throw new HttpsError("deadline-exceeded", "The code has expired. Request a new one.");
+    }
+    if (verification.status === "locked") {
+      throw new HttpsError("resource-exhausted", "Too many attempts. Request a new code.");
+    }
+    if (verification.status === "incorrect") {
+      throw new HttpsError("permission-denied", "The verification code is incorrect.");
+    }
+    const result = verification.data;
 
     const auth = getAuth();
     let user;
