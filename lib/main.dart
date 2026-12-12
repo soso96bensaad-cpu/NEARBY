@@ -1,10 +1,13 @@
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import 'package:image_picker/image_picker.dart';
 
 import 'firebase_options.dart';
 
@@ -99,6 +102,8 @@ const Map<String, Map<String, String>> translations = {
     'bio': 'À propos de moi',
     'saveProfile': 'Enregistrer',
     'profileSaved': 'Profil enregistré.',
+    'changePhoto': 'Changer la photo',
+    'photoUploadFailed': 'Impossible de téléverser la photo. Vérifiez Firebase Storage.'
     'nameRequired': 'Veuillez saisir un nom.',
     'discoveryComingSoon': 'La découverte des personnes à proximité sera bientôt disponible.',
     'location': 'Activer ma visibilité',
@@ -133,6 +138,8 @@ const Map<String, Map<String, String>> translations = {
     'bio': 'About me',
     'saveProfile': 'Save',
     'profileSaved': 'Profile saved.',
+    'changePhoto': 'Change photo',
+    'photoUploadFailed': 'Could not upload photo. Check Firebase Storage.'
     'nameRequired': 'Please enter a name.',
     'discoveryComingSoon': 'Nearby people discovery will be available soon.',
     'location': 'Enable my visibility',
@@ -167,6 +174,8 @@ const Map<String, Map<String, String>> translations = {
     'bio': 'نبذة عني',
     'saveProfile': 'حفظ',
     'profileSaved': 'تم حفظ الملف الشخصي.',
+    'changePhoto': 'تغيير الصورة',
+    'photoUploadFailed': 'تعذّر رفع الصورة. تحقق من إعدادات Firebase Storage.'
     'nameRequired': 'يرجى إدخال الاسم.',
     'discoveryComingSoon': 'ميزة اكتشاف الأشخاص القريبين منك ستكون متاحة قريباً.',
     'location': 'تفعيل ظهوري للآخرين',
@@ -201,6 +210,8 @@ const Map<String, Map<String, String>> translations = {
     'bio': 'نبذة عليّا',
     'saveProfile': 'احفظ',
     'profileSaved': 'البروفيل تسجّل.',
+    'changePhoto': 'بدّل التصويرة',
+    'photoUploadFailed': 'ما نجّمش نرفع التصويرة. تثبّت من Firebase Storage.'
     'nameRequired': 'اكتب اسمك من فضلك.',
     'discoveryComingSoon': 'خاصية اكتشاف الناس القريبين منك باش تتوفّر قريب.',
     'location': 'فعّل ظهوري للناس',
@@ -404,7 +415,7 @@ class _AuthPageState extends State<AuthPage> {
       setState(() => message = (e.code == 'email-already-in-use' || e.code == 'credential-already-in-use')
           ? tr(widget.language, 'emailUsed') : tr(widget.language, 'error'));
     } catch (_) {
-      if (mounted) setState(() => message = tr(widget.language, 'error'));
+      if (mounted) setState(() => message = tr(widget.language, 'photoUploadFailed'));
     } finally {
       if (mounted) setState(() => loading = false);
     }
@@ -707,6 +718,9 @@ class _ProfilePageState extends State<ProfilePage> {
   bool loading = true;
   bool saving = false;
   String message = '';
+  String? photoUrl;
+  XFile? selectedImage;
+  final ImagePicker imagePicker = ImagePicker();
 
   @override
   void initState() {
@@ -723,10 +737,29 @@ class _ProfilePageState extends State<ProfilePage> {
       final data = snapshot.data() ?? {};
       nameController.text = (data['displayName'] as String?) ?? '';
       bioController.text = (data['bio'] as String?) ?? '';
+      photoUrl = data['photoUrl'] as String?;
     } catch (error) {
       debugPrint('NEARBY profile load error: $error');
     } finally {
       if (mounted) setState(() => loading = false);
+    }
+  }
+
+
+  Future<void> choosePhoto() async {
+    try {
+      final image = await imagePicker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 82,
+        maxWidth: 1200,
+        maxHeight: 1200,
+      );
+      if (image != null && mounted) {
+        setState(() { selectedImage = image; message = ''; });
+      }
+    } catch (error) {
+      debugPrint('NEARBY photo selection error: $error');
+      if (mounted) setState(() => message = tr(widget.language, 'photoUploadFailed'));
     }
   }
 
@@ -740,13 +773,29 @@ class _ProfilePageState extends State<ProfilePage> {
     }
     setState(() { saving = true; message = ''; });
     try {
+      var savedPhotoUrl = photoUrl;
+      if (selectedImage != null) {
+        final photoRef = FirebaseStorage.instance
+            .ref()
+            .child('profile_photos/${user.uid}/profile.jpg');
+        await photoRef.putFile(
+          File(selectedImage!.path),
+          SettableMetadata(contentType: 'image/jpeg'),
+        );
+        savedPhotoUrl = await photoRef.getDownloadURL();
+      }
       await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
         'uid': user.uid,
         'displayName': name,
         'bio': bioController.text.trim(),
+        'photoUrl': savedPhotoUrl,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
-      if (mounted) setState(() => message = tr(widget.language, 'profileSaved'));
+      if (mounted) setState(() {
+        photoUrl = savedPhotoUrl;
+        selectedImage = null;
+        message = tr(widget.language, 'profileSaved');
+      });
     } catch (error) {
       debugPrint('NEARBY profile save error: $error');
       if (mounted) setState(() => message = tr(widget.language, 'error'));
@@ -773,11 +822,28 @@ class _ProfilePageState extends State<ProfilePage> {
               padding: const EdgeInsets.all(24),
               child: Column(
                 children: [
-                  const CircleAvatar(
-                    radius: 48,
-                    backgroundColor: Color(0xFF1B2231),
-                    child: Icon(Icons.person, size: 48, color: Color(0xFF19C7B5)),
-                  ),
+                  Builder(builder: (context) {
+                    final ImageProvider? avatarImage = selectedImage != null
+                        ? FileImage(File(selectedImage!.path))
+                        : (photoUrl != null ? NetworkImage(photoUrl!) : null);
+                    return Column(
+                      children: [
+                        CircleAvatar(
+                          radius: 52,
+                          backgroundColor: const Color(0xFF1B2231),
+                          backgroundImage: avatarImage,
+                          child: avatarImage == null
+                              ? const Icon(Icons.person, size: 52, color: Color(0xFF19C7B5))
+                              : null,
+                        ),
+                        TextButton.icon(
+                          onPressed: saving ? null : choosePhoto,
+                          icon: const Icon(Icons.camera_alt_outlined),
+                          label: Text(tr(widget.language, 'changePhoto')),
+                        ),
+                      ],
+                    );
+                  }),
                   const SizedBox(height: 12),
                   Text(user?.email ?? '', style: const TextStyle(color: Colors.white70)),
                   const SizedBox(height: 28),
