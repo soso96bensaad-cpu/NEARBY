@@ -435,7 +435,7 @@ class _AuthPageState extends State<AuthPage> {
     try {
       await FirebaseAuth.instance.signInAnonymously();
     } on FirebaseAuthException {
-      if (mounted) setState(() => message = tr(widget.language, 'error'));
+      if (mounted) setState(() => message = tr(widget.language, 'photoUploadFailed'));
     } finally {
       if (mounted) setState(() => loading = false);
     }
