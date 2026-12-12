@@ -20,7 +20,8 @@ Future<void> main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
-  runApp(const NearbyApp());
+  final initialEmailLink = await AppLinks().getInitialLink();
+  runApp(NearbyApp(initialEmailLink: initialEmailLink?.toString()));
 }
 
 // ==================== FIREBASE PROFILE ====================
@@ -78,7 +79,9 @@ Future<void> saveUserProfile(User user, {bool? visibilityConsent}) async {
 // ==================== APP ====================
 
 class NearbyApp extends StatelessWidget {
-  const NearbyApp({super.key});
+  final String? initialEmailLink;
+
+  const NearbyApp({super.key, this.initialEmailLink});
 
   @override
   Widget build(BuildContext context) {
@@ -94,7 +97,7 @@ class NearbyApp extends StatelessWidget {
         ),
         useMaterial3: true,
       ),
-      home: const LanguagePage(),
+      home: LanguagePage(initialEmailLink: initialEmailLink),
     );
   }
 }
@@ -281,7 +284,9 @@ String tr(String language, String key) {
 // ==================== LANGUAGE PAGE ====================
 
 class LanguagePage extends StatelessWidget {
-  const LanguagePage({super.key});
+  final String? initialEmailLink;
+
+  const LanguagePage({super.key, this.initialEmailLink});
 
   @override
   Widget build(BuildContext context) {
@@ -346,7 +351,10 @@ class LanguagePage extends StatelessWidget {
             Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (_) => AuthGate(language: language),
+                builder: (_) => AuthGate(
+                  language: language,
+                  initialEmailLink: initialEmailLink,
+                ),
               ),
             );
           },
@@ -364,8 +372,13 @@ class LanguagePage extends StatelessWidget {
 
 class AuthGate extends StatelessWidget {
   final String language;
+  final String? initialEmailLink;
 
-  const AuthGate({super.key, required this.language});
+  const AuthGate({
+    super.key,
+    required this.language,
+    this.initialEmailLink,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -380,11 +393,15 @@ class AuthGate extends StatelessWidget {
           );
         }
 
-        if (snapshot.data != null) {
+        if (snapshot.data != null && initialEmailLink == null) {
           return NearbyHome(language: language);
         }
 
-        return AuthPage(language: language);
+        return AuthPage(
+          language: language,
+          isRegistering: snapshot.data?.isAnonymous ?? false,
+          initialEmailLink: initialEmailLink,
+        );
       },
     );
   }
@@ -395,7 +412,13 @@ class AuthGate extends StatelessWidget {
 class AuthPage extends StatefulWidget {
   final String language;
   final bool isRegistering;
-  const AuthPage({super.key, required this.language, this.isRegistering = false});
+  final String? initialEmailLink;
+  const AuthPage({
+    super.key,
+    required this.language,
+    this.isRegistering = false,
+    this.initialEmailLink,
+  });
   @override
   State<AuthPage> createState() => _AuthPageState();
 }
@@ -420,11 +443,15 @@ class _AuthPageState extends State<AuthPage> {
       (uri) => handleIncomingEmailLink(uri.toString()),
       onError: (error) => debugPrint('NEARBY app link error: $error'),
     );
-    appLinks.getInitialLink().then((uri) {
-      if (uri != null) handleIncomingEmailLink(uri.toString());
-    }).catchError((error) {
-      debugPrint('NEARBY initial app link error: $error');
-    });
+    if (widget.initialEmailLink != null) {
+      handleIncomingEmailLink(widget.initialEmailLink!);
+    } else {
+      appLinks.getInitialLink().then((uri) {
+        if (uri != null) handleIncomingEmailLink(uri.toString());
+      }).catchError((error) {
+        debugPrint('NEARBY initial app link error: $error');
+      });
+    }
     if (kIsWeb) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         handleIncomingEmailLink(Uri.base.toString());
