@@ -83,7 +83,9 @@ const Map<String, Map<String, String>> translations = {
     'signInAction': 'Se connecter',
     'switchRegister': 'Pas encore de compte ? Créer un compte',
     'switchLogin': 'Déjà un compte ? Se connecter',
-    'emailUsed': 'Cette adresse email est déjà utilisée. Connectez-vous à ce compte.',
+    'emailUsed': 'Cette adresse email est déjà utilisée. Vous pouvez vous connecter à ce compte.',
+    'useExisting': 'Utiliser ce compte existant',
+    'guestNotTransferred': 'La session invité est terminée. Les données invitées ne sont pas transférées vers ce compte.',
     'send': 'Recevoir le lien de connexion',
     'sent': 'Un lien de connexion a été envoyé à votre adresse email.',
     'guest': 'Continuer comme invité',
@@ -107,7 +109,9 @@ const Map<String, Map<String, String>> translations = {
     'signInAction': 'Sign in',
     'switchRegister': 'No account yet? Create one',
     'switchLogin': 'Already have an account? Sign in',
-    'emailUsed': 'This email is already in use. Sign in to that account.',
+    'emailUsed': 'This email is already in use. You can sign in to that account.',
+    'useExisting': 'Use this existing account',
+    'guestNotTransferred': 'The guest session has ended. Guest data is not transferred to this account.',
     'send': 'Send sign-in link',
     'sent': 'A sign-in link has been sent to your email.',
     'guest': 'Continue as guest',
@@ -131,7 +135,9 @@ const Map<String, Map<String, String>> translations = {
     'signInAction': 'تسجيل الدخول',
     'switchRegister': 'ليس لديك حساب؟ أنشئ حساباً',
     'switchLogin': 'لديك حساب؟ سجّل الدخول',
-    'emailUsed': 'هذا البريد الإلكتروني مستعمل من قبل. سجّل الدخول إلى ذلك الحساب.',
+    'emailUsed': 'هذا البريد الإلكتروني مستعمل من قبل. يمكنك تسجيل الدخول إلى ذلك الحساب.',
+    'useExisting': 'استعمال هذا الحساب الموجود',
+    'guestNotTransferred': 'انتهت جلسة الضيف. لن يتم نقل بيانات الضيف إلى هذا الحساب.',
     'send': 'إرسال رابط تسجيل الدخول',
     'sent': 'تم إرسال رابط تسجيل الدخول إلى بريدك الإلكتروني.',
     'guest': 'المتابعة كضيف',
@@ -155,7 +161,9 @@ const Map<String, Map<String, String>> translations = {
     'signInAction': 'ادخل لحسابك',
     'switchRegister': 'ما عندكش حساب؟ اعمل حساب',
     'switchLogin': 'عندك حساب؟ ادخل',
-    'emailUsed': 'الإيميل هذا مستعمل قبل. ادخل للحساب الموجود.',
+    'emailUsed': 'الإيميل هذا مستعمل قبل. تنجم تدخل للحساب الموجود.',
+    'useExisting': 'استعمل الحساب الموجود',
+    'guestNotTransferred': 'وفات جلسة الضيف. المعلومات متاع الضيف ما تتنقلش للحساب هذا.',
     'send': 'ابعثلي رابط الدخول',
     'sent': 'بعثنالك رابط الدخول على الإيميل.',
     'guest': 'واصل كضيف',
@@ -356,6 +364,15 @@ class _AuthPageState extends State<AuthPage> {
     }
   }
 
+  Future<void> switchGuestToExistingAccount() async {
+    await FirebaseAuth.instance.signOut();
+    if (!mounted) return;
+    setState(() {
+      isRegistering = false;
+      message = tr(widget.language, 'guestNotTransferred');
+    });
+  }
+
   Future<void> continueAsGuest() async {
     setState(() { loading = true; message = ''; });
     try {
@@ -425,6 +442,11 @@ class _AuthPageState extends State<AuthPage> {
                 ),
                 OutlinedButton(onPressed: loading ? null : continueAsGuest, child: Text(tr(widget.language, 'guest'))),
               ],
+              if (isGuest && message == tr(widget.language, 'emailUsed'))
+                TextButton(
+                  onPressed: loading ? null : switchGuestToExistingAccount,
+                  child: Text(tr(widget.language, 'useExisting')),
+                ),
               const SizedBox(height: 15),
               Text(message, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF19C7B5))),
             ],
