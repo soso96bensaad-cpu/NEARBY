@@ -78,6 +78,12 @@ const Map<String, Map<String, String>> translations = {
     'choose': 'Choisissez votre langue',
     'login': 'Se connecter avec votre email',
     'email': 'Votre adresse email',
+    'password': 'Mot de passe',
+    'registerAction': 'Créer mon compte',
+    'signInAction': 'Se connecter',
+    'switchRegister': 'Pas encore de compte ? Créer un compte',
+    'switchLogin': 'Déjà un compte ? Se connecter',
+    'emailUsed': 'Cette adresse email est déjà utilisée. Connectez-vous à ce compte.',
     'send': 'Recevoir le lien de connexion',
     'sent': 'Un lien de connexion a été envoyé à votre adresse email.',
     'guest': 'Continuer comme invité',
@@ -96,6 +102,12 @@ const Map<String, Map<String, String>> translations = {
     'choose': 'Choose your language',
     'login': 'Sign in with your email',
     'email': 'Your email address',
+    'password': 'Password',
+    'registerAction': 'Create my account',
+    'signInAction': 'Sign in',
+    'switchRegister': 'No account yet? Create one',
+    'switchLogin': 'Already have an account? Sign in',
+    'emailUsed': 'This email is already in use. Sign in to that account.',
     'send': 'Send sign-in link',
     'sent': 'A sign-in link has been sent to your email.',
     'guest': 'Continue as guest',
@@ -114,6 +126,12 @@ const Map<String, Map<String, String>> translations = {
     'choose': 'اختر لغتك',
     'login': 'تسجيل الدخول بالبريد الإلكتروني',
     'email': 'عنوان بريدك الإلكتروني',
+    'password': 'كلمة المرور',
+    'registerAction': 'إنشاء حسابي',
+    'signInAction': 'تسجيل الدخول',
+    'switchRegister': 'ليس لديك حساب؟ أنشئ حساباً',
+    'switchLogin': 'لديك حساب؟ سجّل الدخول',
+    'emailUsed': 'هذا البريد الإلكتروني مستعمل من قبل. سجّل الدخول إلى ذلك الحساب.',
     'send': 'إرسال رابط تسجيل الدخول',
     'sent': 'تم إرسال رابط تسجيل الدخول إلى بريدك الإلكتروني.',
     'guest': 'المتابعة كضيف',
@@ -132,6 +150,12 @@ const Map<String, Map<String, String>> translations = {
     'choose': 'اختار اللغة متاعك',
     'login': 'ادخل بالإيميل متاعك',
     'email': 'الإيميل متاعك',
+    'password': 'كلمة السر',
+    'registerAction': 'اعمل حسابي',
+    'signInAction': 'ادخل لحسابك',
+    'switchRegister': 'ما عندكش حساب؟ اعمل حساب',
+    'switchLogin': 'عندك حساب؟ ادخل',
+    'emailUsed': 'الإيميل هذا مستعمل قبل. ادخل للحساب الموجود.',
     'send': 'ابعثلي رابط الدخول',
     'sent': 'بعثنالك رابط الدخول على الإيميل.',
     'guest': 'واصل كضيف',
@@ -270,138 +294,94 @@ class AuthGate extends StatelessWidget {
 
 class AuthPage extends StatefulWidget {
   final String language;
-
-  const AuthPage({super.key, required this.language});
-
+  final bool isRegistering;
+  const AuthPage({super.key, required this.language, this.isRegistering = false});
   @override
   State<AuthPage> createState() => _AuthPageState();
 }
 
 class _AuthPageState extends State<AuthPage> {
-  final TextEditingController emailController =
-      TextEditingController();
-
+  final emailController = TextEditingController();
+  final passwordController = TextEditingController();
+  late bool isRegistering;
   bool loading = false;
-  bool isFinishingLink = false;
   String message = '';
 
   @override
   void initState() {
     super.initState();
-    checkEmailLink();
+    isRegistering = widget.isRegistering;
   }
 
-  void checkEmailLink() {
-    final link = Uri.base.toString();
-
-    if (FirebaseAuth.instance.isSignInWithEmailLink(link)) {
-      setState(() {
-        isFinishingLink = true;
-        message = tr(widget.language, 'finish');
-      });
-    }
-  }
-
-  Future<void> sendEmailLink() async {
+  Future<void> submitAuth() async {
     final email = emailController.text.trim();
-
-    if (email.isEmpty || !email.contains('@')) {
-      setState(() {
-        message = tr(widget.language, 'error');
-      });
+    final password = passwordController.text;
+    if (!email.contains('@') || password.length < 6) {
+      setState(() => message = tr(widget.language, 'error'));
       return;
     }
-
-    setState(() {
-      loading = true;
-      message = '';
-    });
-
+    setState(() { loading = true; message = ''; });
     try {
-      if (isFinishingLink) {
-        await FirebaseAuth.instance.signInWithEmailLink(
-          email: email,
-          emailLink: Uri.base.toString(),
-        );
-      } else {
-        final settings = ActionCodeSettings(
-          url: 'http://localhost',
-          handleCodeInApp: true,
-        );
-
-        await FirebaseAuth.instance.sendSignInLinkToEmail(
-          email: email,
-          actionCodeSettings: settings,
-        );
-
-        if (mounted) {
-          setState(() {
-            message = tr(widget.language, 'sent');
-          });
+      final auth = FirebaseAuth.instance;
+      final current = auth.currentUser;
+      if (current != null && current.isAnonymous) {
+        if (!isRegistering) {
+          setState(() => message = tr(widget.language, 'error'));
+          return;
         }
+        await current.linkWithCredential(
+          EmailAuthProvider.credential(email: email, password: password),
+        );
+      } else if (isRegistering) {
+        await auth.createUserWithEmailAndPassword(email: email, password: password);
+      } else {
+        await auth.signInWithEmailAndPassword(email: email, password: password);
       }
-    } on FirebaseAuthException {
-      if (mounted) {
-        setState(() {
-          message = tr(widget.language, 'error');
-        });
-      }
+      final user = auth.currentUser;
+      if (user != null) await saveUserProfile(user);
+      if (!mounted) return;
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => NearbyHome(language: widget.language)),
+        (route) => false,
+      );
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      setState(() => message = (e.code == 'email-already-in-use' || e.code == 'credential-already-in-use')
+          ? tr(widget.language, 'emailUsed') : tr(widget.language, 'error'));
     } catch (_) {
-      if (mounted) {
-        setState(() {
-          message = tr(widget.language, 'error');
-        });
-      }
+      if (mounted) setState(() => message = tr(widget.language, 'error'));
     } finally {
-      if (mounted) {
-        setState(() {
-          loading = false;
-        });
-      }
+      if (mounted) setState(() => loading = false);
     }
   }
 
   Future<void> continueAsGuest() async {
-    setState(() {
-      loading = true;
-      message = '';
-    });
-
+    setState(() { loading = true; message = ''; });
     try {
       await FirebaseAuth.instance.signInAnonymously();
     } on FirebaseAuthException {
-      if (mounted) {
-        setState(() {
-          message = tr(widget.language, 'error');
-        });
-      }
+      if (mounted) setState(() => message = tr(widget.language, 'error'));
     } finally {
-      if (mounted) {
-        setState(() {
-          loading = false;
-        });
-      }
+      if (mounted) setState(() => loading = false);
     }
   }
 
   @override
   void dispose() {
     emailController.dispose();
+    passwordController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final isGuest = FirebaseAuth.instance.currentUser?.isAnonymous ?? false;
     return Scaffold(
       backgroundColor: const Color(0xFF10131C),
       appBar: AppBar(
         backgroundColor: const Color(0xFF10131C),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () {
-            Navigator.pop(context);
-          },
-        ),
+        leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.pop(context)),
       ),
       body: Center(
         child: SingleChildScrollView(
@@ -409,66 +389,41 @@ class _AuthPageState extends State<AuthPage> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Text(
-                'NEARBY',
-                style: TextStyle(
-                  fontSize: 46,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 4,
-                  color: Color(0xFF19C7B5),
-                ),
-              ),
-              const SizedBox(height: 35),
-              Text(
-                tr(widget.language, 'login'),
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 19),
-              ),
+              const Text('NEARBY', style: TextStyle(fontSize: 46, fontWeight: FontWeight.bold, letterSpacing: 4, color: Color(0xFF19C7B5))),
+              const SizedBox(height: 30),
+              Text(isGuest ? tr(widget.language, 'register') : tr(widget.language, 'login'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 19)),
               const SizedBox(height: 22),
               TextField(
                 controller: emailController,
                 keyboardType: TextInputType.emailAddress,
-                decoration: InputDecoration(
-                  hintText: tr(widget.language, 'email'),
-                  border: const OutlineInputBorder(),
-                  prefixIcon: const Icon(Icons.email_outlined),
-                ),
+                decoration: InputDecoration(hintText: tr(widget.language, 'email'), border: const OutlineInputBorder(), prefixIcon: const Icon(Icons.email_outlined)),
               ),
               const SizedBox(height: 16),
+              TextField(
+                controller: passwordController,
+                obscureText: true,
+                decoration: InputDecoration(hintText: tr(widget.language, 'password'), border: const OutlineInputBorder(), prefixIcon: const Icon(Icons.lock_outline)),
+              ),
+              const SizedBox(height: 18),
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: loading ? null : sendEmailLink,
+                  onPressed: loading ? null : submitAuth,
                   child: Padding(
                     padding: const EdgeInsets.all(13),
-                    child: loading
-                        ? const CircularProgressIndicator()
-                        : Text(
-                            isFinishingLink
-                                ? tr(widget.language, 'create')
-                                : tr(widget.language, 'send'),
-                          ),
+                    child: loading ? const CircularProgressIndicator() : Text(isRegistering ? tr(widget.language, 'registerAction') : tr(widget.language, 'signInAction')),
                   ),
                 ),
               ),
-              const SizedBox(height: 15),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton(
-                  onPressed: loading ? null : continueAsGuest,
-                  child: Text(
-                    tr(widget.language, 'guest'),
-                  ),
+              if (!isGuest) ...[
+                TextButton(
+                  onPressed: loading ? null : () => setState(() { isRegistering = !isRegistering; message = ''; }),
+                  child: Text(tr(widget.language, isRegistering ? 'switchLogin' : 'switchRegister')),
                 ),
-              ),
+                OutlinedButton(onPressed: loading ? null : continueAsGuest, child: Text(tr(widget.language, 'guest'))),
+              ],
               const SizedBox(height: 15),
-              Text(
-                message,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Color(0xFF19C7B5),
-                ),
-              ),
+              Text(message, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF19C7B5))),
             ],
           ),
         ),
@@ -535,15 +490,13 @@ class _NearbyHomeState extends State<NearbyHome> {
   }
 
   Future<void> createAccount() async {
-    await FirebaseAuth.instance.signOut();
-
-    if (!mounted) return;
-
+    guestTimer?.cancel();
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
         builder: (_) => AuthPage(
           language: widget.language,
+          isRegistering: true,
         ),
       ),
     );
