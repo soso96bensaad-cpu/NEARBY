@@ -425,6 +425,7 @@ class AuthPage extends StatefulWidget {
 
 class _AuthPageState extends State<AuthPage> {
   final emailController = TextEditingController();
+  final ValueNotifier<bool> hasEmail = ValueNotifier(false);
   late bool isRegistering;
   bool loading = false;
   bool linkSent = false;
@@ -591,6 +592,7 @@ class _AuthPageState extends State<AuthPage> {
   void dispose() {
     linkSubscription?.cancel();
     emailController.dispose();
+    hasEmail.dispose();
     super.dispose();
   }
 
@@ -644,26 +646,33 @@ class _AuthPageState extends State<AuthPage> {
                     border: const OutlineInputBorder(),
                     prefixIcon: const Icon(Icons.email_outlined),
                   ),
-                  onChanged: (_) {
-                    setState(() {});
+                  onChanged: (value) {
+                    hasEmail.value = value.trim().isNotEmpty;
                     if (pendingEmailLink != null) completeEmailLink();
                   },
                 ),
-                if (isRegistering && emailController.text.trim().isNotEmpty)
-                  CheckboxListTile(
-                    value: visibilityConsent,
-                    onChanged: loading
-                        ? null
-                        : (value) => setState(
-                              () => visibilityConsent = value ?? false,
-                            ),
-                    controlAffinity: ListTileControlAffinity.leading,
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      tr(widget.language, 'visibilityConsent'),
-                      style: const TextStyle(fontSize: 14),
-                    ),
-                  ),
+                ValueListenableBuilder<bool>(
+                  valueListenable: hasEmail,
+                  builder: (context, enteredEmail, child) {
+                    if (!isRegistering || !enteredEmail) {
+                      return const SizedBox.shrink();
+                    }
+                    return CheckboxListTile(
+                      value: visibilityConsent,
+                      onChanged: loading
+                          ? null
+                          : (value) => setState(
+                                () => visibilityConsent = value ?? false,
+                              ),
+                      controlAffinity: ListTileControlAffinity.leading,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        tr(widget.language, 'visibilityConsent'),
+                        style: const TextStyle(fontSize: 14),
+                      ),
+                    );
+                  },
+                ),
                 if (linkSent) ...[
                   const SizedBox(height: 16),
                   Text(
