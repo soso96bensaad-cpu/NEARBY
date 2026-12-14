@@ -425,6 +425,7 @@ class AuthPage extends StatefulWidget {
 
 class _AuthPageState extends State<AuthPage> {
   final emailController = TextEditingController();
+  final FocusNode emailFocusNode = FocusNode();
   final ValueNotifier<bool> hasEmail = ValueNotifier(false);
   late bool isRegistering;
   bool loading = false;
@@ -592,6 +593,7 @@ class _AuthPageState extends State<AuthPage> {
   void dispose() {
     linkSubscription?.cancel();
     emailController.dispose();
+    emailFocusNode.dispose();
     hasEmail.dispose();
     super.dispose();
   }
@@ -639,8 +641,11 @@ class _AuthPageState extends State<AuthPage> {
                 const SizedBox(height: 22),
                 TextField(
                   controller: emailController,
+                  focusNode: emailFocusNode,
                   enabled: !loading,
                   keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.none,
+                  onEditingComplete: () {},
                   decoration: InputDecoration(
                     hintText: tr(widget.language, 'email'),
                     border: const OutlineInputBorder(),
