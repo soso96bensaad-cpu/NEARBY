@@ -644,8 +644,6 @@ class _AuthPageState extends State<AuthPage> {
                   focusNode: emailFocusNode,
                   enabled: !loading,
                   keyboardType: TextInputType.emailAddress,
-                  textInputAction: TextInputAction.none,
-                  onEditingComplete: () {},
                   decoration: InputDecoration(
                     hintText: tr(widget.language, 'email'),
                     border: const OutlineInputBorder(),
