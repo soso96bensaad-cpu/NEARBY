@@ -648,7 +648,6 @@ class _AuthPageState extends State<AuthPage> {
                   ),
                   onChanged: (value) {
                     hasEmail.value = value.trim().isNotEmpty;
-                    if (pendingEmailLink != null) completeEmailLink();
                   },
                 ),
                 ValueListenableBuilder<bool>(
