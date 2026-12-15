@@ -23,8 +23,11 @@ Future<void> main() async {
 
   // On web, preserve the browser URL so Firebase email-link parameters
   // remain available after the language screen.
+  final browserUrl = Uri.base.toString();
   final String? initialEmailLink = kIsWeb
-      ? Uri.base.toString()
+      ? (FirebaseAuth.instance.isSignInWithEmailLink(browserUrl)
+          ? browserUrl
+          : null)
       : (await AppLinks().getInitialLink())?.toString();
   runApp(NearbyApp(initialEmailLink: initialEmailLink));
 }
