@@ -18,6 +18,7 @@ dependencies:
   app_links: ^6.4.1
   image_picker: ^1.2.1
   geolocator: ^14.0.2
+  shared_preferences: ^2.5.3
 
 dev_dependencies:
   flutter_test:
