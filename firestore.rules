@@ -1,0 +1,87 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    function validPrivateUserDocument(userId) {
+      return isOwner(userId)
+        && request.resource.data.keys().hasAll([
+          'uid', 'isAnonymous', 'visibilityConsent', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'uid', 'email', 'isAnonymous', 'visibilityConsent',
+          'createdAt', 'updatedAt', 'displayName', 'bio', 'photoUrl'
+        ])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.isAnonymous is bool
+        && request.resource.data.visibilityConsent is bool
+        && request.resource.data.updatedAt is timestamp
+        && (!('email' in request.resource.data)
+            || request.resource.data.email == null
+            || request.resource.data.email is string)
+        && (!('createdAt' in request.resource.data)
+            || request.resource.data.createdAt is timestamp)
+        && (!('displayName' in request.resource.data)
+            || (request.resource.data.displayName is string
+                && request.resource.data.displayName.size() <= 50))
+        && (!('bio' in request.resource.data)
+            || (request.resource.data.bio is string
+                && request.resource.data.bio.size() <= 160))
+        && (!('photoUrl' in request.resource.data)
+            || request.resource.data.photoUrl == null
+            || (request.resource.data.photoUrl is string
+                && request.resource.data.photoUrl.size() <= 2048));
+    }
+
+    function hasVisibilityConsent(userId) {
+      return getAfter(
+        /databases/$(database)/documents/users/$(userId)
+      ).data.visibilityConsent == true;
+    }
+
+    match /users/{userId} {
+      // Private account data is readable only by its owner.
+      allow read: if isOwner(userId);
+      allow create, update: if validPrivateUserDocument(userId);
+      allow delete: if false;
+    }
+
+    match /publicProfiles/{userId} {
+      // Nearby discovery stays closed until a trusted, location-bounded
+      // discovery endpoint is implemented and reviewed.
+      allow read: if false;
+
+      // Only approved display fields may be published, and the private
+      // consent flag must be true after the same atomic write.
+      allow create, update: if isOwner(userId)
+        && request.resource.data.keys().hasAll([
+          'uid', 'displayName', 'bio', 'photoUrl', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'uid', 'displayName', 'bio', 'photoUrl', 'updatedAt'
+        ])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() <= 50
+        && request.resource.data.bio is string
+        && request.resource.data.bio.size() <= 160
+        && (request.resource.data.photoUrl == null
+            || (request.resource.data.photoUrl is string
+                && request.resource.data.photoUrl.size() <= 2048))
+        && request.resource.data.updatedAt is timestamp
+        && hasVisibilityConsent(userId);
+
+      allow delete: if isOwner(userId);
+    }
+
+    // All other collections, including server-only verification codes,
+    // remain inaccessible to clients.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
