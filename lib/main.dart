@@ -886,6 +886,21 @@ class _NearbyHomeState extends State<NearbyHome> {
     );
   }
 
+  Future<void> createNewAccountFromExistingSession() async {
+    guestTimer?.cancel();
+    await FirebaseAuth.instance.signOut();
+    if (!mounted) return;
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AuthPage(
+          language: widget.language,
+          isRegistering: true,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final language = widget.language;
@@ -988,6 +1003,13 @@ class _NearbyHomeState extends State<NearbyHome> {
                     ],
                   ),
                 ),
+              ),
+
+              const SizedBox(height: 18),
+              OutlinedButton.icon(
+                onPressed: createNewAccountFromExistingSession,
+                icon: const Icon(Icons.person_add_alt_1),
+                label: Text(tr(language, 'create')),
               ),
             ],
           ),
