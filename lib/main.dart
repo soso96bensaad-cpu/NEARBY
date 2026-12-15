@@ -10,6 +10,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'firebase_options.dart';
 
@@ -441,23 +442,40 @@ class _AuthPageState extends State<AuthPage> {
   void initState() {
     super.initState();
     isRegistering = widget.isRegistering;
+    _restoreEmailAndHandleIncomingLink();
+  }
+
+  Future<void> _restoreEmailAndHandleIncomingLink() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final savedEmail = prefs.getString('nearby_pending_email');
+      if (mounted && emailController.text.isEmpty && savedEmail != null) {
+        emailController.text = savedEmail;
+        hasEmail.value = savedEmail.trim().isNotEmpty;
+      }
+    } catch (error) {
+      debugPrint('NEARBY saved email restore error: $error');
+    }
+
+    if (!mounted) return;
     linkSubscription = appLinks.uriLinkStream.listen(
       (uri) => handleIncomingEmailLink(uri.toString()),
       onError: (error) => debugPrint('NEARBY app link error: $error'),
     );
-    if (widget.initialEmailLink != null) {
-      handleIncomingEmailLink(widget.initialEmailLink!);
-    } else {
-      appLinks.getInitialLink().then((uri) {
-        if (uri != null) handleIncomingEmailLink(uri.toString());
-      }).catchError((error) {
+
+    String? incomingLink = widget.initialEmailLink;
+    if (incomingLink == null && kIsWeb) {
+      incomingLink = Uri.base.toString();
+    } else if (incomingLink == null) {
+      try {
+        incomingLink = (await appLinks.getInitialLink())?.toString();
+      } catch (error) {
         debugPrint('NEARBY initial app link error: $error');
-      });
+      }
     }
-    if (kIsWeb) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        handleIncomingEmailLink(Uri.base.toString());
-      });
+
+    if (incomingLink != null) {
+      await handleIncomingEmailLink(incomingLink);
     }
   }
 
@@ -469,6 +487,8 @@ class _AuthPageState extends State<AuthPage> {
     }
     setState(() { loading = true; message = ''; });
     try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('nearby_pending_email', email);
       final settings = ActionCodeSettings(
         url: 'https://nearby-8b798.firebaseapp.com/finishSignIn',
         handleCodeInApp: true,
@@ -542,6 +562,12 @@ class _AuthPageState extends State<AuthPage> {
         }
       }
       pendingEmailLink = null;
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.remove('nearby_pending_email');
+      } catch (error) {
+        debugPrint('NEARBY saved email cleanup error: $error');
+      }
       if (!mounted) return;
       Navigator.pushAndRemoveUntil(
         context,
