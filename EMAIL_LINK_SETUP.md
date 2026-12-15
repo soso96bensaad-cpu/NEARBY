@@ -7,11 +7,11 @@ NEARBY uses Firebase Authentication email-link sign-in (passwordless). Firebase 
 1. Open Authentication > Sign-in method.
 2. Enable Email/Password, then enable the Email link (passwordless sign-in) option.
 3. Keep Anonymous enabled for guest access.
-4. In Authentication > Settings > Authorized domains, make sure `nearby-8b798.firebaseapp.com` is listed.
+4. In Authentication > Settings > Authorized domains, make sure both `nearby-8b798.firebaseapp.com` and `nearby-8b798.web.app` are listed. The `web.app` domain is the app's email-link return destination.
 
 ## Web hosting
 
-The email link returns to the NEARBY Firebase domain. Build and deploy the Flutter web app to Firebase Hosting (Spark includes a free Hosting quota):
+The email link returns to `https://nearby-8b798.web.app/finishSignIn`. Send and open email links from this same deployed web app origin so the saved email and sign-up consent remain available in that browser. Testing by sending from `localhost` and opening on `web.app` uses different browser storage and cannot restore the saved email. Build and deploy the Flutter web app to Firebase Hosting (Spark includes a free Hosting quota):
 
 ```powershell
 flutter pub get
