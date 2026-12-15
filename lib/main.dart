@@ -490,7 +490,7 @@ class _AuthPageState extends State<AuthPage> {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('nearby_pending_email', email);
       final settings = ActionCodeSettings(
-        url: 'https://nearby-8b798.firebaseapp.com/finishSignIn',
+        url: 'https://nearby-8b798.web.app/finishSignIn',
         handleCodeInApp: true,
         androidPackageName: 'com.example.nearby',
         androidInstallApp: true,
