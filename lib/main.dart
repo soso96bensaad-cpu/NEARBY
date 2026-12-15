@@ -21,8 +21,12 @@ Future<void> main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
-  final initialEmailLink = await AppLinks().getInitialLink();
-  runApp(NearbyApp(initialEmailLink: initialEmailLink?.toString()));
+  // On web, preserve the browser URL so Firebase email-link parameters
+  // remain available after the language screen.
+  final String? initialEmailLink = kIsWeb
+      ? Uri.base.toString()
+      : (await AppLinks().getInitialLink())?.toString();
+  runApp(NearbyApp(initialEmailLink: initialEmailLink));
 }
 
 // ==================== FIREBASE PROFILE ====================
@@ -446,36 +450,61 @@ class _AuthPageState extends State<AuthPage> {
   }
 
   Future<void> _restoreEmailAndHandleIncomingLink() async {
+    String? incomingLink = widget.initialEmailLink;
+
     try {
       final prefs = await SharedPreferences.getInstance();
       final savedEmail = prefs.getString('nearby_pending_email');
-      if (mounted && emailController.text.isEmpty && savedEmail != null) {
-        emailController.text = savedEmail;
-        hasEmail.value = savedEmail.trim().isNotEmpty;
+      final savedRegistering = prefs.getBool('nearby_pending_registering');
+      final savedConsent = prefs.getBool('nearby_pending_visibility_consent');
+
+      if (mounted) {
+        setState(() {
+          if (savedEmail != null && savedEmail.trim().isNotEmpty) {
+            emailController.text = savedEmail;
+            hasEmail.value = true;
+            linkSent = true;
+          }
+          if (savedRegistering != null) isRegistering = savedRegistering;
+          if (savedConsent != null) visibilityConsent = savedConsent;
+        });
       }
     } catch (error) {
-      debugPrint('NEARBY saved email restore error: $error');
+      debugPrint('NEARBY pending sign-in restore error: $error');
     }
 
     if (!mounted) return;
-    linkSubscription = appLinks.uriLinkStream.listen(
-      (uri) => handleIncomingEmailLink(uri.toString()),
-      onError: (error) => debugPrint('NEARBY app link error: $error'),
-    );
 
-    String? incomingLink = widget.initialEmailLink;
-    if (incomingLink == null && kIsWeb) {
-      incomingLink = Uri.base.toString();
-    } else if (incomingLink == null) {
-      try {
-        incomingLink = (await appLinks.getInitialLink())?.toString();
-      } catch (error) {
-        debugPrint('NEARBY initial app link error: $error');
+    // AppLinks is for native app links. Flutter web uses the browser URL.
+    if (!kIsWeb) {
+      linkSubscription = appLinks.uriLinkStream.listen(
+        (uri) => handleIncomingEmailLink(uri.toString()),
+        onError: (error) => debugPrint('NEARBY app link error: $error'),
+      );
+      if (incomingLink == null) {
+        try {
+          incomingLink = (await appLinks.getInitialLink())?.toString();
+        } catch (error) {
+          debugPrint('NEARBY initial app link error: $error');
+        }
       }
+    } else {
+      incomingLink ??= Uri.base.toString();
     }
 
     if (incomingLink != null) {
       await handleIncomingEmailLink(incomingLink);
+    }
+  }
+
+  Future<void> _clearPendingEmailData() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('nearby_pending_email');
+      await prefs.remove('nearby_pending_registering');
+      await prefs.remove('nearby_pending_visibility_consent');
+    } catch (error) {
+      debugPrint('NEARBY pending sign-in cleanup error: $error');
     }
   }
 
@@ -489,6 +518,11 @@ class _AuthPageState extends State<AuthPage> {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('nearby_pending_email', email);
+      await prefs.setBool('nearby_pending_registering', isRegistering);
+      await prefs.setBool(
+        'nearby_pending_visibility_consent',
+        isRegistering && visibilityConsent,
+      );
       final settings = ActionCodeSettings(
         url: 'https://nearby-8b798.web.app/finishSignIn',
         handleCodeInApp: true,
@@ -562,12 +596,7 @@ class _AuthPageState extends State<AuthPage> {
         }
       }
       pendingEmailLink = null;
-      try {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.remove('nearby_pending_email');
-      } catch (error) {
-        debugPrint('NEARBY saved email cleanup error: $error');
-      }
+      await _clearPendingEmailData();
       if (!mounted) return;
       Navigator.pushAndRemoveUntil(
         context,
@@ -689,9 +718,22 @@ class _AuthPageState extends State<AuthPage> {
                       value: visibilityConsent,
                       onChanged: loading
                           ? null
-                          : (value) => setState(
-                                () => visibilityConsent = value ?? false,
-                              ),
+                          : (value) {
+                              final accepted = value ?? false;
+                              setState(() => visibilityConsent = accepted);
+                              SharedPreferences.getInstance().then((prefs) {
+                                prefs.setBool(
+                                  'nearby_pending_visibility_consent',
+                                  accepted,
+                                );
+                                prefs.setBool(
+                                  'nearby_pending_registering',
+                                  isRegistering,
+                                );
+                              }).catchError((error) {
+                                debugPrint('NEARBY consent save error: $error');
+                              });
+                            },
                       controlAffinity: ListTileControlAffinity.leading,
                       contentPadding: EdgeInsets.zero,
                       title: Text(
@@ -746,6 +788,7 @@ class _AuthPageState extends State<AuthPage> {
                               isRegistering = !isRegistering;
                               visibilityConsent = false;
                               linkSent = false;
+                              _clearPendingEmailData();
                               pendingEmailLink = null;
                               message = '';
                             }),
