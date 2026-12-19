@@ -136,7 +136,8 @@ const Map<String, Map<String, String>> translations = {
     'guest': 'Continuer comme invité',
     'welcome': 'Bienvenue sur NEARBY',
     'description': 'Découvrez les personnes autour de vous.',
-    'visibilityConsent': 'J’accepte d’être visible auprès des personnes à proximité.',
+    'visibilityConsent': 'J’accepte l’affichage de mes comptes sur NEARBY.',
+    'visibilityConsentDetails': 'Vos pseudos Instagram, Facebook et TikTok seront visibles par les utilisateurs à proximité. Aucun mot de passe ni donnée privée ne sera demandé.',
     'profile': 'Mon profil',
     'displayName': 'Nom affiché',
     'bio': 'À propos de moi',
@@ -178,7 +179,8 @@ const Map<String, Map<String, String>> translations = {
     'guest': 'Continue as guest',
     'welcome': 'Welcome to NEARBY',
     'description': 'Discover people around you.',
-    'visibilityConsent': 'I agree to be visible to people nearby.',
+    'visibilityConsent': 'I agree to display my accounts on NEARBY.',
+    'visibilityConsentDetails': 'Your Instagram, Facebook and TikTok usernames will be visible to nearby users. No password or private data will be requested.',
     'profile': 'My profile',
     'displayName': 'Display name',
     'bio': 'About me',
@@ -220,7 +222,8 @@ const Map<String, Map<String, String>> translations = {
     'guest': 'المتابعة كضيف',
     'welcome': 'مرحبا بك في NEARBY',
     'description': 'اكتشف الأشخاص القريبين منك.',
-    'visibilityConsent': 'أوافق على الظهور للأشخاص القريبين مني.',
+    'visibilityConsent': 'أوافق على عرض حساباتي على NEARBY.',
+    'visibilityConsentDetails': 'ستكون أسماء حساباتك على Instagram وFacebook وTikTok مرئية للمستخدمين القريبين. لن يُطلب منك أي كلمة مرور أو بيانات خاصة.',
     'profile': 'ملفي الشخصي',
     'displayName': 'الاسم الظاهر',
     'bio': 'نبذة عني',
@@ -262,7 +265,8 @@ const Map<String, Map<String, String>> translations = {
     'guest': 'واصل كضيف',
     'welcome': 'مرحبا بيك في NEARBY',
     'description': 'اكتشف شكون قريب منك.',
-    'visibilityConsent': 'نوافق نكون ظاهر للناس القريبين منّي.',
+    'visibilityConsent': 'نوافق تظهر حساباتي على NEARBY.',
+    'visibilityConsentDetails': 'أسماء حساباتي على Instagram وFacebook وTikTok باش يراوهم المستخدمين القريبين. ما باش نطلبوا حتى كلمة سر ولا معلومة خاصة.',
     'profile': 'البروفيل متاعي',
     'displayName': 'الاسم اللي يظهر',
     'bio': 'نبذة عليّا',
@@ -355,7 +359,13 @@ class LanguagePage extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
             ),
           ),
-          onPressed: () {
+          onPressed: () async {
+            // Returning to language selection starts a fresh session for guests.
+            final currentUser = FirebaseAuth.instance.currentUser;
+            if (currentUser != null && currentUser.isAnonymous) {
+              await FirebaseAuth.instance.signOut();
+            }
+            if (!context.mounted) return;
             Navigator.push(
               context,
               MaterialPageRoute(
@@ -529,10 +539,10 @@ class _AuthPageState extends State<AuthPage> {
       final settings = ActionCodeSettings(
         url: 'https://nearby-8b798.web.app/finishSignIn',
         handleCodeInApp: true,
-        androidPackageName: 'com.example.nearby',
+        androidPackageName: 'com.nearby.app',
         androidInstallApp: true,
         androidMinimumVersion: '1',
-        iOSBundleId: 'com.example.nearby',
+        iOSBundleId: 'com.nearby.app',
       );
       await FirebaseAuth.instance.sendSignInLinkToEmail(
         email: email,
@@ -717,7 +727,20 @@ class _AuthPageState extends State<AuthPage> {
                     if (!isRegistering || !enteredEmail) {
                       return const SizedBox.shrink();
                     }
-                    return CheckboxListTile(
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12, bottom: 4),
+                          child: Text(
+                            tr(widget.language, 'visibilityConsentDetails'),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Colors.white70,
+                            ),
+                          ),
+                        ),
+                        CheckboxListTile(
                       value: visibilityConsent,
                       onChanged: loading
                           ? null
@@ -743,6 +766,8 @@ class _AuthPageState extends State<AuthPage> {
                         tr(widget.language, 'visibilityConsent'),
                         style: const TextStyle(fontSize: 14),
                       ),
+                        ),
+                      ],
                     );
                   },
                 ),
